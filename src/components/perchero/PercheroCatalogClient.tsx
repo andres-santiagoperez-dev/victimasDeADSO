@@ -199,6 +199,7 @@ export function PercheroCatalogClient({
   const { favoriteSet, toggleFavorite } = useFavorites();
 
   const searchParamsKey = searchParams.toString();
+  const [garments, setGarments] = useState<Garment[]>(initialGarments);
   const [filters, setFilters] = useState<FilterState>(() =>
     parseFiltersFromParams(searchParams),
   );
@@ -212,6 +213,39 @@ export function PercheroCatalogClient({
   );
 
   const lastSyncedQueryRef = useRef<string>(searchParamsKey);
+
+  useEffect(() => {
+    setGarments(initialGarments);
+  }, [initialGarments]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function syncGarments() {
+      try {
+        const res = await fetch("/api/garments", { cache: "no-store" });
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as { garments?: Garment[] };
+        if (active && Array.isArray(data.garments)) {
+          setGarments(data.garments);
+        }
+      } catch {
+        // Silent fallback to current garments list
+      }
+    }
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void syncGarments();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
 
   // Sync external URL navigation (back/forward or navbar link clicks) into state
   useEffect(() => {
@@ -267,7 +301,7 @@ export function PercheroCatalogClient({
     };
     let allCount = 0;
 
-    for (const garment of initialGarments) {
+    for (const garment of garments) {
       if (matchesFilters(garment, filters, normalizedQuery, true)) {
         allCount += 1;
         byCraft[garment.craftId] += 1;
@@ -275,7 +309,7 @@ export function PercheroCatalogClient({
     }
 
     return { all: allCount, byCraft };
-  }, [initialGarments, filters, normalizedQuery]);
+  }, [garments, filters, normalizedQuery]);
 
   const craftPillOptions = useMemo<CraftFilterOption[]>(
     () => [
@@ -290,7 +324,7 @@ export function PercheroCatalogClient({
   );
 
   const filteredGarments = useMemo(() => {
-    const matched = initialGarments.filter((garment) =>
+    const matched = garments.filter((garment) =>
       matchesFilters(garment, filters, normalizedQuery, false),
     );
 
@@ -303,11 +337,10 @@ export function PercheroCatalogClient({
     return [...matched].sort(
       (a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
     );
-  }, [initialGarments, filters, normalizedQuery, sortBy]);
+  }, [garments, filters, normalizedQuery, sortBy]);
 
   const selectedGarment = selectedGarmentId
-    ? (initialGarments.find((garment) => garment.id === selectedGarmentId) ??
-      null)
+    ? (garments.find((garment) => garment.id === selectedGarmentId) ?? null)
     : null;
 
   const secondaryFilterCount =
@@ -400,7 +433,7 @@ export function PercheroCatalogClient({
               </span>{" "}
               de{" "}
               <span className="font-semibold text-ink">
-                {initialGarments.length}
+                {garments.length}
               </span>{" "}
               prendas
             </p>
@@ -769,7 +802,7 @@ export function PercheroCatalogClient({
               onOpenGarment={setSelectedGarmentId}
               manageModal={false}
               onResetFilters={handleClearFilters}
-              totalCatalogCount={initialGarments.length}
+              totalCatalogCount={garments.length}
             />
           </section>
 

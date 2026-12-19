@@ -10,16 +10,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import { WorkshopGarmentsClient } from "@/components/workshops/WorkshopGarmentsClient";
-import { CRAFT_MAP, SEED_WORKSHOPS, WORKSHOP_MAP } from "@/data/catalog";
+import { CRAFT_MAP, WORKSHOP_MAP } from "@/data/catalog";
 import { getAllGarments } from "@/lib/catalog-store";
 import { buildWorkshopInquiryUrl } from "@/lib/whatsapp";
 
 export const dynamic = "force-dynamic";
-export const dynamicParams = true;
-
-export function generateStaticParams() {
-  return SEED_WORKSHOPS.map((workshop) => ({ slug: workshop.slug }));
-}
 
 interface WorkshopPageProps {
   params: Promise<{ slug: string }>;

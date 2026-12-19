@@ -19,6 +19,10 @@ import {
   X,
 } from "lucide-react";
 import { FavoriteButton } from "@/components/ui/FavoriteButton";
+import {
+  HangerOverlay,
+  shouldShowHangerOverlay,
+} from "@/components/ui/HangerOverlay";
 import { CRAFT_MAP, WORKSHOP_MAP } from "@/data/catalog";
 import {
   EDITORIAL_EASE,
@@ -170,6 +174,7 @@ export function GarmentDetailModal({
   const workshop = garment ? WORKSHOP_MAP.get(garment.workshopSlug) : undefined;
   const craft = garment ? CRAFT_MAP.get(garment.craftId) : undefined;
   const stockInfo = garment ? getGarmentStockInfo(garment) : null;
+  const showHangerOverlay = garment ? shouldShowHangerOverlay(garment) : false;
   const whatsappUrl =
     garment && workshop
       ? buildGarmentInquiryUrl(garment, workshop, selectedSize)
@@ -383,17 +388,31 @@ export function GarmentDetailModal({
                         dragConstraints={{ left: 0, right: 0 }}
                         dragElastic={0.18}
                         onDragEnd={handleDragEnd}
-                        className="flex h-full w-[58%] max-w-[280px] cursor-grab items-start justify-center mix-blend-multiply active:cursor-grabbing sm:w-[46%] sm:max-w-[320px] lg:w-[38%] lg:max-w-[360px]"
+                        className="flex aspect-[4/5] h-full max-w-[85%] cursor-grab items-center justify-center overflow-hidden rounded-2xl bg-white p-3 active:cursor-grabbing sm:p-4"
                         style={{ top: 0 }}
                       >
-                        <img
-                          src={garment.image}
-                          alt={garment.title}
-                          draggable={false}
-                          data-testid="modal-active-garment"
-                          className="h-full w-auto max-w-full object-contain mix-blend-multiply select-none"
-                          style={{ filter: "blur(0px)" }}
-                        />
+                        {showHangerOverlay ? (
+                          <div className="relative flex h-full w-full items-start justify-center bg-white select-none">
+                            <HangerOverlay />
+                            <img
+                              src={garment.image}
+                              alt={garment.title}
+                              draggable={false}
+                              data-testid="modal-active-garment"
+                              className="relative z-10 h-full w-full object-contain object-top pt-[15%] select-none"
+                              style={{ filter: "blur(0px)" }}
+                            />
+                          </div>
+                        ) : (
+                          <img
+                            src={garment.image}
+                            alt={garment.title}
+                            draggable={false}
+                            data-testid="modal-active-garment"
+                            className="h-full w-full object-contain select-none"
+                            style={{ filter: "blur(0px)" }}
+                          />
+                        )}
                       </motion.div>
                     </AnimatePresence>
                   </div>

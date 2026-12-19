@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -30,16 +30,53 @@ interface WorkshopGarmentsClientProps {
 
 export function WorkshopGarmentsClient({
   workshop,
-  garments,
+  garments: initialGarments,
 }: WorkshopGarmentsClientProps) {
   const prefersReducedMotion = useHydratedReducedMotion();
   const { favoriteSet, toggleFavorite } = useFavorites();
+  const [garments, setGarments] = useState<Garment[]>(initialGarments);
   const [selectedSize, setSelectedSize] = useState<GarmentSize | null>(null);
   const [selectedColor, setSelectedColor] = useState<GarmentColor | null>(null);
   const [readyOnly, setReadyOnly] = useState(false);
   const [selectedGarmentId, setSelectedGarmentId] = useState<string | null>(
     null,
   );
+
+  useEffect(() => {
+    setGarments(initialGarments);
+  }, [initialGarments]);
+
+  useEffect(() => {
+    let active = true;
+
+    async function syncWorkshopGarments() {
+      try {
+        const res = await fetch(
+          `/api/garments?workshop=${encodeURIComponent(workshop.slug)}`,
+          { cache: "no-store" },
+        );
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as { garments?: Garment[] };
+        if (active && Array.isArray(data.garments)) {
+          setGarments(data.garments);
+        }
+      } catch {
+        // Silent fallback to current workshop garments list
+      }
+    }
+
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        void syncWorkshopGarments();
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      active = false;
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, [workshop.slug]);
 
   const availableSizes = useMemo(() => {
     const present = new Set<GarmentSize>();

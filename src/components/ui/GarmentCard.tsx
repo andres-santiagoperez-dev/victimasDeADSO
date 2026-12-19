@@ -4,6 +4,10 @@ import Link from "next/link";
 import { motion } from "framer-motion";
 import { CheckCircle2, MessageCircle, Sparkles } from "lucide-react";
 import { FavoriteButton } from "@/components/ui/FavoriteButton";
+import {
+  HangerOverlay,
+  shouldShowHangerOverlay,
+} from "@/components/ui/HangerOverlay";
 import { CRAFT_MAP } from "@/data/catalog";
 import {
   getCardEntranceVariants,
@@ -38,6 +42,7 @@ export function GarmentCard({
   const prefersReducedMotion = useHydratedReducedMotion();
   const craft = CRAFT_MAP.get(garment.craftId);
   const stockInfo = getGarmentStockInfo(garment);
+  const showHangerOverlay = shouldShowHangerOverlay(garment);
   const whatsappUrl = workshop
     ? buildGarmentInquiryUrl(garment, workshop)
     : null;
@@ -62,7 +67,7 @@ export function GarmentCard({
         className ? ` ${className}` : ""
       }`}
     >
-      <div className="relative aspect-[4/5] w-full overflow-hidden border-b border-border-warm/60 bg-gallery p-4">
+      <div className="relative aspect-[4/5] w-full overflow-hidden border-b border-border-warm/60 bg-white p-4">
         <div className="pointer-events-none absolute top-3 left-3 z-10">
           {garment.source === "telegram" ? (
             <span className="inline-flex items-center gap-1 rounded-full border border-gold/45 bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-crimson shadow-xs">
@@ -98,15 +103,28 @@ export function GarmentCard({
           type="button"
           onClick={() => onSelectGarment(garment.id)}
           aria-label={`Abrir detalle de ${garment.title}`}
-          className="flex h-full w-full cursor-pointer items-center justify-center"
+          className="flex h-full w-full cursor-pointer items-center justify-center bg-white"
         >
-          <img
-            src={garment.image}
-            alt={garment.title}
-            loading="lazy"
-            draggable={false}
-            className={`h-full w-full object-contain mix-blend-multiply select-none ${imageHoverClass}`}
-          />
+          {showHangerOverlay ? (
+            <div className="relative flex h-full w-full items-start justify-center bg-white select-none">
+              <HangerOverlay />
+              <img
+                src={garment.image}
+                alt={garment.title}
+                loading="lazy"
+                draggable={false}
+                className={`relative z-10 h-full w-full object-contain object-top pt-[15%] select-none ${imageHoverClass}`}
+              />
+            </div>
+          ) : (
+            <img
+              src={garment.image}
+              alt={garment.title}
+              loading="lazy"
+              draggable={false}
+              className={`h-full w-full object-contain select-none ${imageHoverClass}`}
+            />
+          )}
         </button>
       </div>
 

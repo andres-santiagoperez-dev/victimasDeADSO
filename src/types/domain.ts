@@ -66,14 +66,21 @@ export interface Garment {
   createdAt: string;
   source: "seed" | "telegram";
   publishedFromAudioSummary?: string;
+  externalId?: string;
+  productionCostCop?: number;
+  productionHours?: number;
+  hasBuiltInHanger?: boolean;
 }
 
 export interface TelegramPublishPayload {
-  workshopSlug: string;
+  externalId?: string;
+  workshopSlug?: string;
   title: string;
   craftId: CraftId;
   priceMinCop: number;
   priceLabel?: string;
+  productionCostCop?: number;
+  productionHours?: number;
   fabric: string;
   technique: string;
   turnaroundDays: number;
@@ -86,4 +93,5 @@ export interface TelegramPublishPayload {
   color?: GarmentColor;
   colorHex?: string;
   tags?: string[];
+  hasBuiltInHanger?: boolean;
 }

@@ -22,6 +22,10 @@ import {
   type CraftFilterOption,
 } from "@/components/ui/CraftFilterPills";
 import { FavoriteButton } from "@/components/ui/FavoriteButton";
+import {
+  HangerOverlay,
+  shouldShowHangerOverlay,
+} from "@/components/ui/HangerOverlay";
 import { WORKSHOP_MAP } from "@/data/catalog";
 import {
   RACK_SPRING,
@@ -418,12 +422,24 @@ export function LivingRack({
                             : undefined
                         }
                       >
-                        <img
-                          src={garment.image}
-                          alt={garment.title}
-                          draggable={false}
-                          className="aspect-[4/5] h-52 w-auto object-contain object-top mix-blend-multiply select-none sm:h-60 xl:h-68 xl:h-[17rem]"
-                        />
+                        {shouldShowHangerOverlay(garment) ? (
+                          <div className="relative aspect-[4/5] h-52 w-auto select-none sm:h-60 xl:h-[17rem]">
+                            <HangerOverlay />
+                            <img
+                              src={garment.image}
+                              alt={garment.title}
+                              draggable={false}
+                              className="relative z-10 h-full w-full object-contain object-top pt-[15%] mix-blend-multiply select-none"
+                            />
+                          </div>
+                        ) : (
+                          <img
+                            src={garment.image}
+                            alt={garment.title}
+                            draggable={false}
+                            className="aspect-[4/5] h-52 w-auto object-contain object-top mix-blend-multiply select-none sm:h-60 xl:h-[17rem]"
+                          />
+                        )}
                       </motion.div>
                     </motion.button>
                   );

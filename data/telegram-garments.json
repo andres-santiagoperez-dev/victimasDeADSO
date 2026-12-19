@@ -1,0 +1,98 @@
+[
+  {
+    "id": "tg-1797711737943",
+    "slug": "camisilla-blanca-37943",
+    "title": "camisilla blanca",
+    "craftId": "bordado",
+    "workshopSlug": "taller-martha",
+    "priceMinCop": 203000,
+    "priceLabel": "$203.000 COP",
+    "stock": 0,
+    "readyToShip": false,
+    "turnaroundDays": 5,
+    "fabric": "Tela artesanal de taller",
+    "technique": "bordado",
+    "description": "Camisilla blanca de algodón sin mangas con bordado de flores azules y rosadas en el cuello.",
+    "image": "https://res.cloudinary.com/kfp9ncxx/image/upload/c_limit,w_1400/q_auto:best,f_jpg/v1797711723/ujukhyibifj0nlztx7xr.png",
+    "detailNote": "Publicada desde el taller por Telegram · Entrega estimada en 5 días.",
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "A medida"
+    ],
+    "color": "Blanco",
+    "colorHex": "#F8F6F1",
+    "tags": [
+      "bordado"
+    ],
+    "createdAt": "2026-12-19T20:22:17.943Z",
+    "source": "telegram",
+    "externalId": "tg-8874846493-foto-1797711737003",
+    "hasBuiltInHanger": false
+  },
+  {
+    "id": "tg-1797711628332",
+    "slug": "blusa-azul-oscuro-28332",
+    "title": "blusa azul oscuro",
+    "craftId": "bordado",
+    "workshopSlug": "taller-martha",
+    "priceMinCop": 76000,
+    "priceLabel": "$76.000 COP",
+    "stock": 0,
+    "readyToShip": false,
+    "turnaroundDays": 5,
+    "fabric": "Tela artesanal de taller",
+    "technique": "confección a máquina recta y fileteadora",
+    "description": "Esta blusa azul oscuro la hice en confección a máquina recta y fileteadora, con lino lavado e hilo de algodón.",
+    "image": "https://res.cloudinary.com/kfp9ncxx/image/upload/c_limit,w_1400/q_auto:best,f_jpg/v1797711615/kx2lyz9x9kqvvuw0ghcc.png",
+    "detailNote": "Publicada desde el taller por Telegram · Entrega estimada en 5 días.",
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "A medida"
+    ],
+    "color": "Blanco",
+    "colorHex": "#F8F6F1",
+    "tags": [
+      "bordado"
+    ],
+    "createdAt": "2026-12-19T20:20:28.332Z",
+    "source": "telegram",
+    "externalId": "tg-8874846493-foto-1797711627364",
+    "hasBuiltInHanger": false
+  },
+  {
+    "id": "tg-1797711166828",
+    "slug": "blusa-azul-oscuro-66828",
+    "title": "vestido terracota de lino bordado",
+    "craftId": "bordado",
+    "workshopSlug": "taller-martha",
+    "priceMinCop": 122000,
+    "priceLabel": "$122.000 COP",
+    "stock": 0,
+    "readyToShip": false,
+    "turnaroundDays": 5,
+    "fabric": "Tela artesanal de taller",
+    "technique": "bordado a mano y máquina recta",
+    "description": "Vestido terracota de lino bordado terminado en taller de Cartago",
+    "image": "https://res.cloudinary.com/kfp9ncxx/image/upload/c_limit,w_1400/q_auto:best,f_jpg/v1797711342/ndo2nddyv6iwqqlw5x9z.png",
+    "detailNote": "Publicada desde el taller por Telegram · Entrega estimada en 5 días.",
+    "sizes": [
+      "S",
+      "M",
+      "L",
+      "A medida"
+    ],
+    "color": "Blanco",
+    "colorHex": "#F8F6F1",
+    "tags": [
+      "bordado"
+    ],
+    "createdAt": "2026-12-19T20:12:46.828Z",
+    "source": "telegram",
+    "externalId": "tg-8874846493-sin_foto",
+    "hasBuiltInHanger": false
+  }
+]
