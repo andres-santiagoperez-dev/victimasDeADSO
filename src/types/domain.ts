@@ -51,6 +51,7 @@ export interface Garment {
   workshopSlug: string;
   priceLabel: string;
   priceMinCop: number;
+  stock: number;
   readyToShip: boolean;
   turnaroundDays: number;
   fabric: string;
@@ -76,6 +77,7 @@ export interface TelegramPublishPayload {
   fabric: string;
   technique: string;
   turnaroundDays: number;
+  stock?: number;
   readyToShip?: boolean;
   description: string;
   imageUrl: string;

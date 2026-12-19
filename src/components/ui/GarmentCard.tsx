@@ -9,6 +9,7 @@ import {
   getCardEntranceVariants,
   VIEWPORT_ONCE,
 } from "@/lib/motion";
+import { getGarmentStockInfo } from "@/lib/stock";
 import { useHydratedReducedMotion } from "@/lib/useHydratedReducedMotion";
 import { buildGarmentInquiryUrl } from "@/lib/whatsapp";
 import type { Garment, Workshop } from "@/types/domain";
@@ -36,6 +37,7 @@ export function GarmentCard({
 }: GarmentCardProps) {
   const prefersReducedMotion = useHydratedReducedMotion();
   const craft = CRAFT_MAP.get(garment.craftId);
+  const stockInfo = getGarmentStockInfo(garment);
   const whatsappUrl = workshop
     ? buildGarmentInquiryUrl(garment, workshop)
     : null;
@@ -136,9 +138,22 @@ export function GarmentCard({
           </button>
         </h3>
 
-        <p className="mt-1 text-base font-extrabold tracking-wide text-crimson">
-          {garment.priceLabel}
-        </p>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <p className="text-base font-extrabold tracking-wide text-crimson">
+            {garment.priceLabel}
+          </p>
+          <span
+            data-testid={`garment-stock-${garment.id}`}
+            data-stock-count={stockInfo.count}
+            className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${stockInfo.badgeClassName}`}
+          >
+            <span
+              className={`h-1.5 w-1.5 rounded-full ${stockInfo.dotClassName}`}
+              aria-hidden="true"
+            />
+            {stockInfo.shortLabel}
+          </span>
+        </div>
 
         {garment.sizes.length > 0 ? (
           <div

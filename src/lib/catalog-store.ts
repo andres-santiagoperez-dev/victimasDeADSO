@@ -44,7 +44,15 @@ async function readStoreFile(): Promise<Garment[] | null> {
     const raw = await fs.readFile(STORE_FILE, "utf8");
     const parsed = JSON.parse(raw) as unknown;
     if (Array.isArray(parsed)) {
-      return parsed as Garment[];
+      return (parsed as Garment[]).map((garment) => ({
+        ...garment,
+        stock:
+          typeof garment.stock === "number" && Number.isFinite(garment.stock)
+            ? Math.max(0, Math.round(garment.stock))
+            : garment.readyToShip
+              ? 1
+              : 0,
+      }));
     }
     return [];
   } catch (error) {
@@ -87,6 +95,12 @@ export async function addTelegramGarment(
   const timestamp = Date.now();
   const baseSlug = slugify(payload.title) || "prenda-taller";
   const readyToShip = payload.readyToShip ?? true;
+  const stock =
+    typeof payload.stock === "number" && Number.isFinite(payload.stock)
+      ? Math.max(0, Math.round(payload.stock))
+      : readyToShip
+        ? 3
+        : 0;
   const sizes =
     payload.sizes && payload.sizes.length > 0
       ? payload.sizes
@@ -110,6 +124,7 @@ export async function addTelegramGarment(
     priceMinCop: Math.max(0, Math.round(payload.priceMinCop)),
     priceLabel:
       payload.priceLabel?.trim() || formatCop(payload.priceMinCop),
+    stock,
     readyToShip,
     turnaroundDays: Math.max(1, Math.round(payload.turnaroundDays)),
     fabric: payload.fabric.trim(),

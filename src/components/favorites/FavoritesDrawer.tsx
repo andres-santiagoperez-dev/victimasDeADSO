@@ -6,6 +6,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Heart, MessageCircle, X } from "lucide-react";
 import { SEED_WORKSHOPS } from "@/data/catalog";
 import { EDITORIAL_EASE, resolveTransition } from "@/lib/motion";
+import { getGarmentStockInfo } from "@/lib/stock";
 import { useHydratedReducedMotion } from "@/lib/useHydratedReducedMotion";
 import { buildGarmentInquiryUrl } from "@/lib/whatsapp";
 import type { Garment, Workshop } from "@/types/domain";
@@ -133,6 +134,7 @@ export function FavoritesDrawer({
                   <AnimatePresence mode="popLayout">
                     {savedGarments.map((garment) => {
                       const workshop = workshopMap.get(garment.workshopSlug);
+                      const stockInfo = getGarmentStockInfo(garment);
                       const whatsappHref = workshop
                         ? buildGarmentInquiryUrl(garment, workshop)
                         : null;
@@ -181,6 +183,16 @@ export function FavoritesDrawer({
                                     {workshop.name} · {workshop.neighborhood}
                                   </p>
                                 ) : null}
+                                <span
+                                  data-testid={`favorites-stock-${garment.id}`}
+                                  className={`mt-1.5 inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold ${stockInfo.badgeClassName}`}
+                                >
+                                  <span
+                                    className={`h-1.5 w-1.5 rounded-full ${stockInfo.dotClassName}`}
+                                    aria-hidden="true"
+                                  />
+                                  {stockInfo.shortLabel}
+                                </span>
                               </div>
 
                               <button
