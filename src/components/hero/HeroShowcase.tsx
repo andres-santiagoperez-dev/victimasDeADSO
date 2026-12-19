@@ -2,7 +2,8 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
+import { motion } from "framer-motion";
+import { useHydratedReducedMotion } from "@/lib/useHydratedReducedMotion";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
 
 const MARQUEE_PHRASES = [
@@ -37,7 +38,7 @@ function MarqueeSequence({ hidden = false }: { hidden?: boolean }) {
 }
 
 export function HeroShowcase() {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useHydratedReducedMotion();
 
   return (
     <section

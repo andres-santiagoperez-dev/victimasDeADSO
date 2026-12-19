@@ -1,4 +1,4 @@
-import type { Garment, Workshop } from "@/types/domain";
+import type { Garment, GarmentSize, Workshop } from "@/types/domain";
 
 export const TELEGRAM_BOT_URL =
   process.env.NEXT_PUBLIC_TELEGRAM_BOT_URL?.trim() || "";
@@ -18,14 +18,16 @@ export function buildWhatsAppUrl(phone: string, message: string): string {
 export function buildGarmentInquiryUrl(
   garment: Garment,
   workshop: Workshop,
+  selectedSize?: GarmentSize,
 ): string {
   const availability = garment.readyToShip
     ? "vi que está lista para entrega"
     : `vi que la confeccionan en ${garment.turnaroundDays} días`;
 
+  const sizeNote = selectedSize ? ` en talla ${selectedSize}` : "";
   const message = [
     `Hola ${workshop.masterName}, te escribo desde HILVAN · Cartago.`,
-    `Me interesa la prenda "${garment.title}" (${garment.priceLabel}) y ${availability}.`,
+    `Me interesa la prenda "${garment.title}" (${garment.priceLabel})${sizeNote} y ${availability}.`,
     `¿Me confirmas disponibilidad, tallas o cómo coordinamos el encargo?`,
   ].join(" ");
 

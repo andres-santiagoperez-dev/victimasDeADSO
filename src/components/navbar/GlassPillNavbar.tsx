@@ -3,9 +3,16 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import { ArrowUpRight, Heart, Menu, X } from "lucide-react";
 import { useFavorites } from "@/components/favorites/FavoritesContext";
 import { TelegramAction } from "@/components/telegram/TelegramAction";
+import {
+  EDITORIAL_EASE,
+  HEART_SPRING,
+  resolveTransition,
+} from "@/lib/motion";
+import { useHydratedReducedMotion } from "@/lib/useHydratedReducedMotion";
 
 interface NavLinkItem {
   label: string;
@@ -28,6 +35,7 @@ function isRouteActive(pathname: string, href: NavLinkItem["href"]): boolean {
 
 export function GlassPillNavbar() {
   const pathname = usePathname() || "/";
+  const prefersReducedMotion = useHydratedReducedMotion();
   const { favoriteIds, openDrawer } = useFavorites();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -77,7 +85,7 @@ export function GlassPillNavbar() {
                 <Link
                   href={item.href}
                   aria-current={isActive ? "page" : undefined}
-                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${
+                  className={`rounded-full px-3 py-1.5 text-sm whitespace-nowrap font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold lg:px-3.5 ${
                     isActive
                       ? "bg-white/15 text-white"
                       : "text-white/80 hover:bg-white/10 hover:text-white"
@@ -93,6 +101,7 @@ export function GlassPillNavbar() {
         <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
           <button
             type="button"
+            data-testid="navbar-favorites-btn"
             onClick={openDrawer}
             aria-label="Ver prendas guardadas"
             className="relative inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-white/15 bg-white/10 text-white transition-colors hover:border-gold/50 hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
@@ -104,9 +113,23 @@ export function GlassPillNavbar() {
               aria-hidden="true"
             />
             {favoritesCount > 0 ? (
-              <span className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold leading-none text-ink">
+              <motion.span
+                key={favoritesCount}
+                data-testid="navbar-favorites-count"
+                initial={
+                  prefersReducedMotion
+                    ? false
+                    : { scale: 0.65, opacity: 0.7 }
+                }
+                animate={{ scale: 1, opacity: 1 }}
+                transition={resolveTransition(
+                  prefersReducedMotion,
+                  HEART_SPRING,
+                )}
+                className="absolute -top-1 -right-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold leading-none text-ink"
+              >
                 {favoritesCount}
-              </span>
+              </motion.span>
             ) : null}
           </button>
 
@@ -139,52 +162,69 @@ export function GlassPillNavbar() {
         </div>
       </nav>
 
-      {mobileMenuOpen ? (
-        <div
-          id="hilvan-mobile-menu"
-          className="pointer-events-auto mt-2 w-full max-w-5xl rounded-3xl border border-gold/25 bg-[#2C1814]/95 p-4 text-white shadow-xl backdrop-blur-md md:hidden"
-        >
-          <ul className="flex flex-col gap-1">
-            {NAV_LINKS.map((item) => {
-              const isActive = isRouteActive(pathname, item.href);
-              return (
-                <li key={item.href}>
-                  <Link
-                    href={item.href}
-                    onClick={() => setMobileMenuOpen(false)}
-                    aria-current={isActive ? "page" : undefined}
-                    className={`flex items-center justify-between rounded-2xl px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${
-                      isActive
-                        ? "bg-white/15 text-white"
-                        : "text-white/85 hover:bg-white/10 hover:text-white"
-                    }`}
-                  >
-                    <span>{item.label}</span>
-                    {isActive ? (
-                      <span
-                        className="h-1.5 w-1.5 rounded-full bg-gold"
-                        aria-hidden="true"
-                      />
-                    ) : null}
-                  </Link>
-                </li>
-              );
+      <AnimatePresence>
+        {mobileMenuOpen ? (
+          <motion.div
+            id="hilvan-mobile-menu"
+            initial={
+              prefersReducedMotion
+                ? { opacity: 1 }
+                : { opacity: 0, y: -10, scale: 0.98 }
+            }
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={
+              prefersReducedMotion
+                ? { opacity: 0 }
+                : { opacity: 0, y: -8, scale: 0.98 }
+            }
+            transition={resolveTransition(prefersReducedMotion, {
+              duration: 0.2,
+              ease: EDITORIAL_EASE,
             })}
-          </ul>
+            className="pointer-events-auto mt-2 w-full max-w-5xl rounded-3xl border border-gold/25 bg-[#2C1814]/95 p-4 text-white shadow-xl backdrop-blur-md md:hidden"
+          >
+            <ul className="flex flex-col gap-1">
+              {NAV_LINKS.map((item) => {
+                const isActive = isRouteActive(pathname, item.href);
+                return (
+                  <li key={item.href}>
+                    <Link
+                      href={item.href}
+                      onClick={() => setMobileMenuOpen(false)}
+                      aria-current={isActive ? "page" : undefined}
+                      className={`flex items-center justify-between rounded-2xl px-4 py-2.5 text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold ${
+                        isActive
+                          ? "bg-white/15 text-white"
+                          : "text-white/85 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      <span>{item.label}</span>
+                      {isActive ? (
+                        <span
+                          className="h-1.5 w-1.5 rounded-full bg-gold"
+                          aria-hidden="true"
+                        />
+                      ) : null}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
 
-          <div className="mt-3 border-t border-white/10 pt-3">
-            <TelegramAction
-              onBeforeOpen={() => setMobileMenuOpen(false)}
-              className="flex w-full items-center justify-between rounded-full bg-crimson px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-crimson-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
-            >
-              <span>Publicar prenda en Telegram</span>
-              <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-crimson">
-                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
-              </span>
-            </TelegramAction>
-          </div>
-        </div>
-      ) : null}
+            <div className="mt-3 border-t border-white/10 pt-3">
+              <TelegramAction
+                onBeforeOpen={() => setMobileMenuOpen(false)}
+                className="flex w-full items-center justify-between rounded-full bg-crimson px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-crimson-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold"
+              >
+                <span>Publicar prenda en Telegram</span>
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-white text-crimson">
+                  <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                </span>
+              </TelegramAction>
+            </div>
+          </motion.div>
+        ) : null}
+      </AnimatePresence>
     </header>
   );
 }

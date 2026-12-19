@@ -2,9 +2,11 @@
 
 import { useEffect } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import { Heart, MessageCircle, X } from "lucide-react";
 import { SEED_WORKSHOPS } from "@/data/catalog";
+import { EDITORIAL_EASE, resolveTransition } from "@/lib/motion";
+import { useHydratedReducedMotion } from "@/lib/useHydratedReducedMotion";
 import { buildGarmentInquiryUrl } from "@/lib/whatsapp";
 import type { Garment, Workshop } from "@/types/domain";
 
@@ -25,7 +27,7 @@ export function FavoritesDrawer({
   onRemoveFavorite,
   workshops = SEED_WORKSHOPS,
 }: FavoritesDrawerProps) {
-  const prefersReducedMotion = useReducedMotion() ?? false;
+  const prefersReducedMotion = useHydratedReducedMotion();
 
   useEffect(() => {
     if (!isOpen) return;
@@ -52,7 +54,7 @@ export function FavoritesDrawer({
     <AnimatePresence>
       {isOpen ? (
         <div
-          className="fixed inset-0 z-50 flex justify-end"
+          className="fixed inset-0 z-[70] flex justify-end"
           role="dialog"
           aria-modal="true"
           aria-labelledby="favorites-drawer-title"
@@ -68,6 +70,7 @@ export function FavoritesDrawer({
           />
 
           <motion.aside
+            data-testid="favorites-drawer"
             initial={prefersReducedMotion ? { opacity: 1 } : { x: "100%" }}
             animate={prefersReducedMotion ? { opacity: 1 } : { x: 0 }}
             exit={prefersReducedMotion ? { opacity: 0 } : { x: "100%" }}
@@ -96,6 +99,7 @@ export function FavoritesDrawer({
 
               <button
                 type="button"
+                data-testid="favorites-drawer-close"
                 onClick={onClose}
                 aria-label="Cerrar prendas guardadas"
                 className="flex h-9 w-9 items-center justify-center rounded-full border border-border-warm bg-gallery text-ink transition-colors hover:bg-linen-deep"
@@ -126,70 +130,92 @@ export function FavoritesDrawer({
                 </div>
               ) : (
                 <ul className="space-y-4">
-                  {savedGarments.map((garment) => {
-                    const workshop = workshopMap.get(garment.workshopSlug);
-                    const whatsappHref = workshop
-                      ? buildGarmentInquiryUrl(garment, workshop)
-                      : null;
+                  <AnimatePresence mode="popLayout">
+                    {savedGarments.map((garment) => {
+                      const workshop = workshopMap.get(garment.workshopSlug);
+                      const whatsappHref = workshop
+                        ? buildGarmentInquiryUrl(garment, workshop)
+                        : null;
 
-                    return (
-                      <li
-                        key={garment.id}
-                        className="flex gap-4 rounded-2xl border border-border-warm bg-linen/60 p-3.5"
-                      >
-                        <img
-                          src={garment.image}
-                          alt={garment.title}
-                          className="h-24 w-20 shrink-0 rounded-xl bg-linen object-cover"
-                        />
-
-                        <div className="flex min-w-0 flex-1 flex-col justify-between">
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <h3 className="truncate text-sm font-semibold text-ink">
-                                {garment.title}
-                              </h3>
-                              <p className="mt-0.5 text-xs font-medium text-crimson">
-                                {garment.priceLabel}
-                              </p>
-                              {workshop ? (
-                                <p className="mt-0.5 truncate text-xs text-ink-muted">
-                                  {workshop.name} · {workshop.neighborhood}
-                                </p>
-                              ) : null}
-                            </div>
-
-                            <button
-                              type="button"
-                              onClick={() => onRemoveFavorite(garment.id)}
-                              aria-label={`Quitar ${garment.title} de guardadas`}
-                              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gallery text-crimson transition-colors hover:bg-linen-deep"
-                            >
-                              <Heart
-                                className="h-4 w-4 fill-crimson"
-                                aria-hidden="true"
-                              />
-                            </button>
+                      return (
+                        <motion.li
+                          key={garment.id}
+                          data-testid={`favorites-item-${garment.id}`}
+                          layout={!prefersReducedMotion}
+                          initial={
+                            prefersReducedMotion
+                              ? false
+                              : { opacity: 0, x: 16 }
+                          }
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={
+                            prefersReducedMotion
+                              ? { opacity: 0 }
+                              : { opacity: 0, x: 24, scale: 0.96 }
+                          }
+                          transition={resolveTransition(prefersReducedMotion, {
+                            duration: 0.22,
+                            ease: EDITORIAL_EASE,
+                          })}
+                          className="flex gap-4 rounded-2xl border border-border-warm bg-linen/60 p-3.5"
+                        >
+                          <div className="flex h-24 w-20 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-border-warm/70 bg-gallery p-1.5">
+                            <img
+                              src={garment.image}
+                              alt={garment.title}
+                              className="h-full w-full object-contain mix-blend-multiply"
+                            />
                           </div>
 
-                          {whatsappHref ? (
-                            <a
-                              href={whatsappHref}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-whatsapp px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-whatsapp-hover"
-                            >
-                              <MessageCircle
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                              Cotizar por WhatsApp
-                            </a>
-                          ) : null}
-                        </div>
-                      </li>
-                    );
-                  })}
+                          <div className="flex min-w-0 flex-1 flex-col justify-between">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <h3 className="truncate text-sm font-semibold text-ink">
+                                  {garment.title}
+                                </h3>
+                                <p className="mt-0.5 text-xs font-medium text-crimson">
+                                  {garment.priceLabel}
+                                </p>
+                                {workshop ? (
+                                  <p className="mt-0.5 truncate text-xs text-ink-muted">
+                                    {workshop.name} · {workshop.neighborhood}
+                                  </p>
+                                ) : null}
+                              </div>
+
+                              <button
+                                type="button"
+                                data-testid={`favorites-remove-${garment.id}`}
+                                onClick={() => onRemoveFavorite(garment.id)}
+                                aria-label={`Quitar ${garment.title} de guardadas`}
+                                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gallery text-crimson transition-colors hover:bg-linen-deep"
+                              >
+                                <Heart
+                                  className="h-4 w-4 fill-crimson"
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </div>
+
+                            {whatsappHref ? (
+                              <a
+                                href={whatsappHref}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-full bg-whatsapp px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-whatsapp-hover"
+                              >
+                                <MessageCircle
+                                  className="h-3.5 w-3.5"
+                                  aria-hidden="true"
+                                />
+                                Cotizar por WhatsApp
+                              </a>
+                            ) : null}
+                          </div>
+                        </motion.li>
+                      );
+                    })}
+                  </AnimatePresence>
                 </ul>
               )}
             </div>

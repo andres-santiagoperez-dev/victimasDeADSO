@@ -415,7 +415,7 @@ export const SEED_GARMENTS: Garment[] = [
     technique: "Vainica doble y calado en puños",
     description:
       "Camisa ligera de corte recto con hileras de vainica fina en el frente y puños suavemente fruncidos para el día a día.",
-    image: "/images/garments/blusa-deshilada.jpg",
+    image: "/images/garments/blusa-calada-marfil.jpg",
     detailNote: "Confeccionada bajo pedido en 5 días en El Prado.",
     sizes: ["XS", "S", "M"],
     color: "Marfil",
@@ -438,7 +438,7 @@ export const SEED_GARMENTS: Garment[] = [
     technique: "Corsetería suave y drapeado manual",
     description:
       "Diseño limpio para grados y celebraciones diurnas en el Valle, con tirantes graduables, pinzas de entalle y cierre invisible.",
-    image: "/images/garments/vestido-esmeralda.jpg",
+    image: "/images/garments/vestido-grado-beige.jpg",
     detailNote: "Dos pruebas de ajuste incluidas en taller Centro.",
     sizes: ["A medida", "S", "M"],
     color: "Beige",

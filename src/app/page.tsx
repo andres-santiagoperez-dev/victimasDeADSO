@@ -1,8 +1,9 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, CheckCircle2 } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { HeroShowcase } from "@/components/hero/HeroShowcase";
-import { SEED_WORKSHOPS, WORKSHOP_MAP } from "@/data/catalog";
+import { FeaturedGarmentsGrid } from "@/components/home/FeaturedGarmentsGrid";
+import { SEED_WORKSHOPS } from "@/data/catalog";
 import { getAllGarments } from "@/lib/catalog-store";
 
 export const dynamic = "force-dynamic";
@@ -159,61 +160,7 @@ export default async function HomePage() {
             </Link>
           </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {featuredGarments.map((garment) => {
-              const workshop = WORKSHOP_MAP.get(garment.workshopSlug);
-
-              return (
-                <article
-                  key={garment.id}
-                  className="flex flex-col overflow-hidden rounded-2xl border border-border-warm bg-gallery"
-                >
-                  <div className="relative aspect-[4/5] w-full overflow-hidden bg-gallery p-4">
-                    <Image
-                      src={garment.image}
-                      alt={garment.title}
-                      fill
-                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 25vw"
-                      className="object-contain p-4 mix-blend-multiply"
-                    />
-                  </div>
-
-                  <div className="flex flex-1 flex-col border-t border-border-warm/80 p-5">
-                    <h3 className="line-clamp-2 text-base font-semibold leading-snug text-ink">
-                      {garment.title}
-                    </h3>
-
-                    <p className="mt-1.5 text-sm font-bold text-crimson">
-                      {garment.priceLabel}
-                    </p>
-
-                    {workshop ? (
-                      <Link
-                        href={`/talleres/${workshop.slug}`}
-                        className="mt-3 inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted transition-colors hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson"
-                      >
-                        <CheckCircle2
-                          className="h-3.5 w-3.5 shrink-0 text-whatsapp"
-                          aria-label="Taller verificado"
-                        />
-                        <span className="truncate">{workshop.name}</span>
-                      </Link>
-                    ) : null}
-
-                    <div className="mt-auto pt-4">
-                      <Link
-                        href="/perchero"
-                        className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-border-warm bg-linen px-4 py-2 text-xs font-semibold text-ink transition-colors hover:border-gold hover:text-crimson focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson"
-                      >
-                        <span>Ver en El Perchero</span>
-                        <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                      </Link>
-                    </div>
-                  </div>
-                </article>
-              );
-            })}
-          </div>
+          <FeaturedGarmentsGrid garments={featuredGarments} />
 
           <div className="mt-12 flex justify-center">
             <Link

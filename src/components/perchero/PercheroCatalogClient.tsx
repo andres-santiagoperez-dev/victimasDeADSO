@@ -8,27 +8,33 @@ import {
   useRef,
   useState,
 } from "react";
-import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
-  CheckCircle2,
-  Heart,
-  MessageCircle,
   Search,
-  Sparkles,
+  SlidersHorizontal,
   X,
 } from "lucide-react";
 import { useFavorites } from "@/components/favorites/FavoritesContext";
+import { LivingRack } from "@/components/rack/LivingRack";
 import { GarmentDetailModal } from "@/components/rack/GarmentDetailModal";
 import {
-  CRAFT_MAP,
+  CraftFilterPills,
+  type CraftFilterOption,
+} from "@/components/ui/CraftFilterPills";
+import { GarmentCard } from "@/components/ui/GarmentCard";
+import {
   GARMENT_COLORS,
   GARMENT_SIZES,
   SEED_WORKSHOPS,
   WORKSHOP_MAP,
 } from "@/data/catalog";
-import { buildGarmentInquiryUrl } from "@/lib/whatsapp";
+import {
+  EDITORIAL_EASE,
+  INSTANT_TRANSITION,
+  resolveTransition,
+} from "@/lib/motion";
+import { useHydratedReducedMotion } from "@/lib/useHydratedReducedMotion";
 import type {
   CraftId,
   Garment,
@@ -170,10 +176,16 @@ const EMPTY_FILTERS: FilterState = {
   q: "",
 };
 
+const SORT_LABELS: Record<SortOption, string> = {
+  recent: "Más recientes",
+  "price-asc": "Menor precio",
+  "price-desc": "Mayor precio",
+};
+
 export function PercheroCatalogClient({
   initialGarments,
 }: PercheroCatalogClientProps) {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useHydratedReducedMotion();
   const router = useRouter();
   const pathname = usePathname() || "/perchero";
   const searchParams = useSearchParams();
@@ -184,6 +196,7 @@ export function PercheroCatalogClient({
     parseFiltersFromParams(searchParams),
   );
   const [sortBy, setSortBy] = useState<SortOption>("recent");
+  const [advancedOpen, setAdvancedOpen] = useState(false);
   const [highlightedId, setHighlightedId] = useState<string | null>(
     () => initialGarments[0]?.id ?? null,
   );
@@ -218,16 +231,10 @@ export function PercheroCatalogClient({
   );
 
   const updateFilters = useCallback(
-    (updater: (prev: FilterState) => FilterState, syncImmediately = true) => {
-      setFilters((prev) => {
-        const next = updater(prev);
-        if (syncImmediately) {
-          replaceUrl(next);
-        }
-        return next;
-      });
+    (updater: (prev: FilterState) => FilterState) => {
+      setFilters((prev) => updater(prev));
     },
-    [replaceUrl],
+    [],
   );
 
   // Debounce URL sync for search input typing
@@ -263,6 +270,18 @@ export function PercheroCatalogClient({
     return { all: allCount, byCraft };
   }, [initialGarments, filters, normalizedQuery]);
 
+  const craftPillOptions = useMemo<CraftFilterOption[]>(
+    () => [
+      { id: "all", label: "Todos", count: oficioCounts.all },
+      ...CRAFT_FILTER_OPTIONS.map((option) => ({
+        id: option.id,
+        label: option.label,
+        count: oficioCounts.byCraft[option.id],
+      })),
+    ],
+    [oficioCounts],
+  );
+
   const filteredGarments = useMemo(() => {
     const matched = initialGarments.filter((garment) =>
       matchesFilters(garment, filters, normalizedQuery, false),
@@ -279,56 +298,61 @@ export function PercheroCatalogClient({
     );
   }, [initialGarments, filters, normalizedQuery, sortBy]);
 
-  const rackGarments = useMemo(
-    () => filteredGarments.slice(0, 8),
-    [filteredGarments],
-  );
-
-  const highlightedGarment =
-    rackGarments.find((garment) => garment.id === highlightedId) ??
-    rackGarments[0] ??
-    null;
-
-  const highlightedWorkshop = highlightedGarment
-    ? WORKSHOP_MAP.get(highlightedGarment.workshopSlug)
-    : undefined;
-
-  const highlightedWhatsappUrl =
-    highlightedGarment && highlightedWorkshop
-      ? buildGarmentInquiryUrl(highlightedGarment, highlightedWorkshop)
-      : null;
-
-  const isHighlightedFavorite = highlightedGarment
-    ? favoriteSet.has(highlightedGarment.id)
-    : false;
-
   const selectedGarment = selectedGarmentId
     ? (initialGarments.find((garment) => garment.id === selectedGarmentId) ??
       null)
     : null;
 
+  const secondaryFilterCount =
+    (filters.q.trim().length > 0 ? 1 : 0) +
+    (filters.taller !== "all" ? 1 : 0) +
+    (filters.talla !== null ? 1 : 0) +
+    (filters.color !== null ? 1 : 0) +
+    (filters.entrega ? 1 : 0) +
+    (sortBy !== "recent" ? 1 : 0);
+
   const hasActiveFilters =
-    filters.oficio !== "all" ||
-    filters.talla !== null ||
-    filters.color !== null ||
-    filters.taller !== "all" ||
-    filters.entrega ||
-    filters.q.trim().length > 0;
+    filters.oficio !== "all" || secondaryFilterCount > 0;
+
+  const selectedWorkshopName =
+    filters.taller !== "all"
+      ? (WORKSHOP_MAP.get(filters.taller)?.name ?? filters.taller)
+      : null;
 
   const handleClearFilters = useCallback(() => {
     setFilters(EMPTY_FILTERS);
+    setSortBy("recent");
     replaceUrl(EMPTY_FILTERS);
   }, [replaceUrl]);
+
+  useEffect(() => {
+    if (filteredGarments.length === 0) {
+      return;
+    }
+    const stillPresent = filteredGarments.some(
+      (garment) => garment.id === highlightedId,
+    );
+    if (!stillPresent) {
+      setHighlightedId(filteredGarments[0]?.id ?? null);
+    }
+  }, [filteredGarments, highlightedId]);
+
+  const panelTransition = prefersReducedMotion
+    ? INSTANT_TRANSITION
+    : { duration: 0.32, ease: EDITORIAL_EASE };
 
   return (
     <div className="min-h-screen bg-gallery text-ink">
       {/* Top Editorial Header + Filter Bar */}
-      <section className="bg-gallery px-4 pt-28 pb-8 sm:px-6 sm:pt-32 lg:px-8">
+      <section className="bg-gallery px-4 pt-28 pb-4 sm:px-6 sm:pt-32 lg:px-8">
         <div className="mx-auto max-w-6xl">
           <header className="mx-auto max-w-2xl text-center">
-            <p className="text-xs font-semibold tracking-[0.22em] text-ink-muted uppercase">
-              Catálogo compartido de Cartago
-            </p>
+            <div className="inline-flex items-center gap-3">
+              <span className="h-px w-8 bg-gold" aria-hidden="true" />
+              <p className="text-xs font-semibold tracking-[0.22em] text-ink-muted uppercase">
+                EL PERCHERO VIVO
+              </p>
+            </div>
             <h1 className="mt-3 text-4xl font-extrabold tracking-tight text-ink sm:text-5xl lg:text-[3.35rem]">
               Cada prenda,{" "}
               <span className="bg-gradient-to-r from-gold via-[#A94A34] to-crimson bg-clip-text text-transparent">
@@ -336,255 +360,31 @@ export function PercheroCatalogClient({
               </span>
             </h1>
             <p className="mt-4 text-sm leading-relaxed text-ink-muted sm:text-base">
-              Explora el cúmulo vivo de prendas creadas por costureras
-              verificadas y filtra por oficio, talla, color o taller.
+              Prendas reales de talleres verificados de Cartago, colgadas en el
+              riel.
             </p>
           </header>
 
-          {/* Editorial Filter Bar */}
-          <div
-            aria-label="Filtros del catálogo"
-            className="mx-auto mt-9 max-w-6xl rounded-3xl border border-border-warm bg-linen/85 p-4 shadow-xs sm:p-6"
-          >
-            {/* Row 1: Search, Workshop, Sort, Immediate Delivery */}
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
-              <div className="relative md:col-span-4">
-                <label htmlFor="perchero-search" className="sr-only">
-                  Buscar prenda, tela o técnica
-                </label>
-                <Search
-                  className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-muted"
-                  aria-hidden="true"
-                />
-                <input
-                  id="perchero-search"
-                  type="search"
-                  value={filters.q}
-                  onChange={(event) =>
-                    updateFilters(
-                      (prev) => ({ ...prev, q: event.target.value }),
-                      false,
-                    )
-                  }
-                  placeholder="Buscar prenda, tela o técnica..."
-                  className="w-full rounded-full border border-border-warm bg-white py-2.5 pr-9 pl-10 text-sm text-ink placeholder:text-ink-muted/80 focus:border-crimson focus:outline-none"
-                />
-                {filters.q ? (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      updateFilters((prev) => ({ ...prev, q: "" }))
-                    }
-                    aria-label="Limpiar búsqueda"
-                    className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-full p-1 text-ink-muted transition-colors hover:bg-linen hover:text-ink"
-                  >
-                    <X className="h-3.5 w-3.5" aria-hidden="true" />
-                  </button>
-                ) : null}
-              </div>
-
-              <div className="md:col-span-3">
-                <label htmlFor="perchero-workshop" className="sr-only">
-                  Filtrar por taller
-                </label>
-                <select
-                  id="perchero-workshop"
-                  value={filters.taller}
-                  onChange={(event) =>
-                    updateFilters((prev) => ({
-                      ...prev,
-                      taller: event.target.value,
-                    }))
-                  }
-                  className="w-full cursor-pointer rounded-full border border-border-warm bg-white px-4 py-2.5 text-sm font-medium text-ink focus:border-crimson focus:outline-none"
-                >
-                  <option value="all">Todos los talleres</option>
-                  {SEED_WORKSHOPS.map((workshop) => (
-                    <option key={workshop.id} value={workshop.slug}>
-                      {workshop.name}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="md:col-span-2">
-                <label htmlFor="perchero-sort" className="sr-only">
-                  Ordenar prendas
-                </label>
-                <select
-                  id="perchero-sort"
-                  value={sortBy}
-                  onChange={(event) =>
-                    setSortBy(event.target.value as SortOption)
-                  }
-                  className="w-full cursor-pointer rounded-full border border-border-warm bg-white px-4 py-2.5 text-sm font-medium text-ink focus:border-crimson focus:outline-none"
-                >
-                  <option value="recent">Más recientes</option>
-                  <option value="price-asc">Menor precio</option>
-                  <option value="price-desc">Mayor precio</option>
-                </select>
-              </div>
-
-              <div className="md:col-span-3">
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateFilters((prev) => ({
-                      ...prev,
-                      entrega: !prev.entrega,
-                    }))
-                  }
-                  aria-pressed={filters.entrega}
-                  className={`inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm ${
-                    filters.entrega
-                      ? "border-crimson bg-crimson text-white shadow-xs"
-                      : "border-border-warm bg-white text-ink hover:border-gold"
-                  }`}
-                >
-                  <span
-                    className={`h-2 w-2 shrink-0 rounded-full ${
-                      filters.entrega ? "bg-white" : "bg-whatsapp"
-                    }`}
-                    aria-hidden="true"
-                  />
-                  <span>Entrega inmediata</span>
-                </button>
-              </div>
-            </div>
-
-            {/* Row 2: Oficio filter pills with live counts */}
-            <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-border-warm/80 pt-4">
-              <span className="mr-1 text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase">
-                Oficio
-              </span>
-
-              <button
-                type="button"
-                onClick={() =>
-                  updateFilters((prev) => ({ ...prev, oficio: "all" }))
-                }
-                aria-pressed={filters.oficio === "all"}
-                className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors sm:text-sm ${
-                  filters.oficio === "all"
-                    ? "border-crimson bg-crimson text-white shadow-xs"
-                    : "border-border-warm bg-white text-ink hover:border-gold"
-                }`}
-              >
-                Todos{" "}
-                <span
-                  className={
-                    filters.oficio === "all"
-                      ? "text-white/80"
-                      : "text-ink-muted"
-                  }
-                >
-                  ({oficioCounts.all})
-                </span>
-              </button>
-
-              {CRAFT_FILTER_OPTIONS.map((option) => {
-                const isActive = filters.oficio === option.id;
-                const count = oficioCounts.byCraft[option.id];
-                return (
-                  <button
-                    key={option.id}
-                    type="button"
-                    onClick={() =>
-                      updateFilters((prev) => ({
-                        ...prev,
-                        oficio: prev.oficio === option.id ? "all" : option.id,
-                      }))
-                    }
-                    aria-pressed={isActive}
-                    className={`cursor-pointer rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors sm:text-sm ${
-                      isActive
-                        ? "border-crimson bg-crimson text-white shadow-xs"
-                        : "border-border-warm bg-white text-ink hover:border-gold"
-                    }`}
-                  >
-                    {option.label}{" "}
-                    <span
-                      className={isActive ? "text-white/80" : "text-ink-muted"}
-                    >
-                      ({count})
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Row 3: Talla + Color filter chips */}
-            <div className="mt-4 flex flex-col gap-3 border-t border-border-warm/80 pt-4 lg:flex-row lg:items-center lg:justify-between">
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase">
-                  Talla
-                </span>
-                {GARMENT_SIZES.map((size) => {
-                  const isActive = filters.talla === size;
-                  return (
-                    <button
-                      key={size}
-                      type="button"
-                      onClick={() =>
-                        updateFilters((prev) => ({
-                          ...prev,
-                          talla: prev.talla === size ? null : size,
-                        }))
-                      }
-                      aria-pressed={isActive}
-                      className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
-                        isActive
-                          ? "border-ink bg-ink text-white"
-                          : "border-border-warm bg-white text-ink hover:border-gold"
-                      }`}
-                    >
-                      {size}
-                    </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="mr-1 text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase">
-                  Color
-                </span>
-                {GARMENT_COLORS.map((colorOption) => {
-                  const isActive = filters.color === colorOption.name;
-                  return (
-                    <button
-                      key={colorOption.name}
-                      type="button"
-                      onClick={() =>
-                        updateFilters((prev) => ({
-                          ...prev,
-                          color:
-                            prev.color === colorOption.name
-                              ? null
-                              : colorOption.name,
-                        }))
-                      }
-                      aria-pressed={isActive}
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
-                        isActive
-                          ? "border-crimson bg-crimson/10 font-semibold text-crimson"
-                          : "border-border-warm bg-white text-ink hover:border-gold"
-                      }`}
-                    >
-                      <span
-                        className="h-3 w-3 shrink-0 rounded-full border border-ink/20"
-                        style={{ backgroundColor: colorOption.hex }}
-                        aria-hidden="true"
-                      />
-                      <span>{colorOption.name}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          <div className="mt-8">
+            <CraftFilterPills
+              options={craftPillOptions}
+              activeId={filters.oficio}
+              onSelect={(id) =>
+                updateFilters((prev) => ({
+                  ...prev,
+                  oficio:
+                    id === "all"
+                      ? "all"
+                      : prev.oficio === id
+                        ? "all"
+                        : (id as CraftId),
+                }))
+              }
+              layoutGroupId="perchero-craft-pills"
+            />
           </div>
 
-          {/* Summary bar below filter bar */}
-          <div className="mx-auto mt-4 flex max-w-6xl flex-wrap items-center justify-between gap-2 px-1 text-xs font-medium text-ink-muted sm:text-sm">
+          <div className="mx-auto mt-5 flex max-w-6xl flex-wrap items-center justify-center gap-3 px-1 text-xs font-medium text-ink-muted sm:justify-between sm:text-sm">
             <p>
               Mostrando{" "}
               <span className="font-semibold text-ink">
@@ -597,198 +397,336 @@ export function PercheroCatalogClient({
               prendas
             </p>
 
-            {hasActiveFilters ? (
+            <div className="flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
-                onClick={handleClearFilters}
-                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-warm bg-white px-3.5 py-1.5 text-xs font-semibold text-crimson transition-colors hover:border-crimson hover:bg-linen"
+                data-testid="advanced-filters-toggle"
+                aria-expanded={advancedOpen}
+                aria-controls="advanced-filters-panel"
+                onClick={() => setAdvancedOpen((open) => !open)}
+                className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-border-warm bg-white px-3.5 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-gold"
               >
-                <X className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Limpiar filtros</span>
+                <SlidersHorizontal className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Filtros avanzados</span>
+                {secondaryFilterCount > 0 ? (
+                  <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-crimson px-1.5 text-[11px] font-bold text-white tabular-nums">
+                    {secondaryFilterCount}
+                  </span>
+                ) : null}
               </button>
-            ) : null}
+
+              {hasActiveFilters ? (
+                <button
+                  type="button"
+                  data-testid="clear-filters-btn"
+                  onClick={handleClearFilters}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-warm bg-white px-3.5 py-1.5 text-xs font-semibold text-crimson transition-colors hover:border-crimson hover:bg-linen"
+                >
+                  <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Limpiar filtros</span>
+                </button>
+              ) : null}
+            </div>
           </div>
+
+          {secondaryFilterCount > 0 ? (
+            <div
+              data-testid="active-filter-chips"
+              className="mx-auto mt-4 flex max-w-6xl flex-wrap items-center justify-center gap-2"
+            >
+              {filters.q.trim() ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateFilters((prev) => ({ ...prev, q: "" }))
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-warm bg-linen px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-crimson"
+                >
+                  <span>Búsqueda: {filters.q.trim()}</span>
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              ) : null}
+              {selectedWorkshopName ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateFilters((prev) => ({ ...prev, taller: "all" }))
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-warm bg-linen px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-crimson"
+                >
+                  <span>Taller: {selectedWorkshopName}</span>
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              ) : null}
+              {filters.talla ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateFilters((prev) => ({ ...prev, talla: null }))
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-warm bg-linen px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-crimson"
+                >
+                  <span>Talla: {filters.talla}</span>
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              ) : null}
+              {filters.color ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateFilters((prev) => ({ ...prev, color: null }))
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-warm bg-linen px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-crimson"
+                >
+                  <span>Color: {filters.color}</span>
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              ) : null}
+              {filters.entrega ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateFilters((prev) => ({ ...prev, entrega: false }))
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-warm bg-linen px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-crimson"
+                >
+                  <span>Entrega inmediata</span>
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              ) : null}
+              {sortBy !== "recent" ? (
+                <button
+                  type="button"
+                  onClick={() => setSortBy("recent")}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-warm bg-linen px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-crimson"
+                >
+                  <span>Orden: {SORT_LABELS[sortBy]}</span>
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          <AnimatePresence initial={false}>
+            {advancedOpen ? (
+              <motion.div
+                id="advanced-filters-panel"
+                data-testid="advanced-filters-panel"
+                initial={
+                  prefersReducedMotion
+                    ? { opacity: 1, y: 0 }
+                    : { opacity: 0, y: -8 }
+                }
+                animate={{ opacity: 1, y: 0 }}
+                exit={
+                  prefersReducedMotion
+                    ? { opacity: 1, y: 0 }
+                    : { opacity: 0, y: -8 }
+                }
+                transition={panelTransition}
+                className="mx-auto mt-4 max-w-6xl overflow-hidden rounded-3xl border border-border-warm bg-linen/85 p-4 shadow-xs sm:p-6"
+              >
+                <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+                  <div className="relative md:col-span-4">
+                    <label htmlFor="perchero-search" className="sr-only">
+                      Buscar prenda, tela o técnica
+                    </label>
+                    <Search
+                      className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-ink-muted"
+                      aria-hidden="true"
+                    />
+                    <input
+                      id="perchero-search"
+                      data-testid="filter-search"
+                      type="search"
+                      value={filters.q}
+                      onChange={(event) =>
+                        updateFilters((prev) => ({
+                          ...prev,
+                          q: event.target.value,
+                        }))
+                      }
+                      placeholder="Buscar prenda, tela o técnica..."
+                      className="w-full rounded-full border border-border-warm bg-white py-2.5 pr-9 pl-10 text-sm text-ink placeholder:text-ink-muted/80 focus:border-crimson focus:outline-none"
+                    />
+                    {filters.q ? (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateFilters((prev) => ({ ...prev, q: "" }))
+                        }
+                        aria-label="Limpiar búsqueda"
+                        className="absolute top-1/2 right-3 -translate-y-1/2 cursor-pointer rounded-full p-1 text-ink-muted transition-colors hover:bg-linen hover:text-ink"
+                      >
+                        <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    ) : null}
+                  </div>
+
+                  <div className="md:col-span-3">
+                    <label htmlFor="perchero-workshop" className="sr-only">
+                      Filtrar por taller
+                    </label>
+                    <select
+                      id="perchero-workshop"
+                      data-testid="filter-workshop"
+                      value={filters.taller}
+                      onChange={(event) =>
+                        updateFilters((prev) => ({
+                          ...prev,
+                          taller: event.target.value,
+                        }))
+                      }
+                      className="w-full cursor-pointer rounded-full border border-border-warm bg-white px-4 py-2.5 text-sm font-medium text-ink focus:border-crimson focus:outline-none"
+                    >
+                      <option value="all">Todos los talleres</option>
+                      {SEED_WORKSHOPS.map((workshop) => (
+                        <option key={workshop.id} value={workshop.slug}>
+                          {workshop.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-2">
+                    <label htmlFor="perchero-sort" className="sr-only">
+                      Ordenar prendas
+                    </label>
+                    <select
+                      id="perchero-sort"
+                      data-testid="filter-sort"
+                      value={sortBy}
+                      onChange={(event) =>
+                        setSortBy(event.target.value as SortOption)
+                      }
+                      className="w-full cursor-pointer rounded-full border border-border-warm bg-white px-4 py-2.5 text-sm font-medium text-ink focus:border-crimson focus:outline-none"
+                    >
+                      <option value="recent">Más recientes</option>
+                      <option value="price-asc">Menor precio</option>
+                      <option value="price-desc">Mayor precio</option>
+                    </select>
+                  </div>
+
+                  <div className="md:col-span-3">
+                    <button
+                      type="button"
+                      data-testid="filter-ready"
+                      onClick={() =>
+                        updateFilters((prev) => ({
+                          ...prev,
+                          entrega: !prev.entrega,
+                        }))
+                      }
+                      aria-pressed={filters.entrega}
+                      className={`inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm ${
+                        filters.entrega
+                          ? "border-crimson bg-crimson text-white shadow-xs"
+                          : "border-border-warm bg-white text-ink hover:border-gold"
+                      }`}
+                    >
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${
+                          filters.entrega ? "bg-white" : "bg-whatsapp"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>Entrega inmediata</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="mt-4 flex flex-col gap-3 border-t border-border-warm/80 pt-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-1 text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase">
+                      Talla
+                    </span>
+                    {GARMENT_SIZES.map((size) => {
+                      const isActive = filters.talla === size;
+                      return (
+                        <button
+                          key={size}
+                          type="button"
+                          data-testid={`filter-size-${size}`}
+                          onClick={() =>
+                            updateFilters((prev) => ({
+                              ...prev,
+                              talla: prev.talla === size ? null : size,
+                            }))
+                          }
+                          aria-pressed={isActive}
+                          className={`cursor-pointer rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${
+                            isActive
+                              ? "border-ink bg-ink text-white"
+                              : "border-border-warm bg-white text-ink hover:border-gold"
+                          }`}
+                        >
+                          {size}
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="mr-1 text-[11px] font-semibold tracking-[0.14em] text-ink-muted uppercase">
+                      Color
+                    </span>
+                    {GARMENT_COLORS.map((colorOption) => {
+                      const isActive = filters.color === colorOption.name;
+                      return (
+                        <button
+                          key={colorOption.name}
+                          type="button"
+                          data-testid={`filter-color-${colorOption.name}`}
+                          onClick={() =>
+                            updateFilters((prev) => ({
+                              ...prev,
+                              color:
+                                prev.color === colorOption.name
+                                  ? null
+                                  : colorOption.name,
+                            }))
+                          }
+                          aria-pressed={isActive}
+                          className={`inline-flex cursor-pointer items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium transition-colors ${
+                            isActive
+                              ? "border-crimson bg-crimson/10 font-semibold text-crimson"
+                              : "border-border-warm bg-white text-ink hover:border-gold"
+                          }`}
+                        >
+                          <span
+                            className="h-3 w-3 shrink-0 rounded-full border border-ink/20"
+                            style={{ backgroundColor: colorOption.hex }}
+                            aria-hidden="true"
+                          />
+                          <span>{colorOption.name}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              </motion.div>
+            ) : null}
+          </AnimatePresence>
         </div>
       </section>
 
       {filteredGarments.length > 0 ? (
         <>
-          {/* Part A — Perchero Cromado Interactivo (Vista rápida en barra) */}
           <section
             aria-label="Vista rápida en el perchero cromado"
-            className="overflow-hidden bg-gallery pt-6 pb-14"
+            className="overflow-hidden bg-gallery pt-2 pb-10"
           >
-            <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-              <div className="mb-5 flex items-center justify-between px-2 text-[11px] font-semibold tracking-[0.18em] text-ink-muted uppercase">
-                <span>Perchero rápido</span>
-                <span>
-                  {filteredGarments.length > 8
-                    ? `Primeras ${rackGarments.length} de ${filteredGarments.length}`
-                    : `${rackGarments.length} ${rackGarments.length === 1 ? "prenda" : "prendas"} en barra`}
-                </span>
-              </div>
-
-              {/* Metallic Chrome Rod with polished end-caps */}
-              <div className="relative mx-auto max-w-6xl px-3">
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1/2 left-0 z-10 h-5 w-3.5 -translate-y-1/2 rounded-full border border-[#8E8A84] bg-gradient-to-b from-[#F5F4F1] via-[#C3BFB9] to-[#74706A] shadow-sm"
-                />
-                <span
-                  aria-hidden="true"
-                  className="absolute top-1/2 right-0 z-10 h-5 w-3.5 -translate-y-1/2 rounded-full border border-[#8E8A84] bg-gradient-to-b from-[#F5F4F1] via-[#C3BFB9] to-[#74706A] shadow-sm"
-                />
-                <div
-                  aria-hidden="true"
-                  className="relative h-2 w-full rounded-full bg-gradient-to-b from-[#ECEAE6] via-[#B8B4AE] to-[#7F7B75] shadow-md"
-                >
-                  <div className="absolute inset-x-4 top-[1px] h-[1px] rounded-full bg-white/75" />
-                </div>
-              </div>
-
-              {/* Hangers hung underneath the rod */}
-              <div className="mx-auto flex max-w-6xl snap-x items-start justify-start gap-2 overflow-x-auto px-5 pt-1 pb-6 sm:gap-3 lg:justify-center">
-                <AnimatePresence mode="popLayout">
-                  {rackGarments.map((garment) => {
-                    const isFeatured = highlightedGarment?.id === garment.id;
-                    return (
-                      <motion.button
-                        key={garment.id}
-                        layout={!prefersReducedMotion}
-                        type="button"
-                        onMouseEnter={() => setHighlightedId(garment.id)}
-                        onFocus={() => setHighlightedId(garment.id)}
-                        onClick={() => {
-                          setHighlightedId(garment.id);
-                          setSelectedGarmentId(garment.id);
-                        }}
-                        aria-label={`Ver detalle de ${garment.title}, ${garment.priceLabel}`}
-                        initial={
-                          prefersReducedMotion
-                            ? { opacity: 1 }
-                            : { opacity: 0, y: 12, scale: 0.94 }
-                        }
-                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                        exit={
-                          prefersReducedMotion
-                            ? { opacity: 0 }
-                            : { opacity: 0, scale: 0.9 }
-                        }
-                        transition={{
-                          duration: prefersReducedMotion ? 0.01 : 0.25,
-                        }}
-                        className={`group relative flex w-32 shrink-0 snap-center cursor-pointer flex-col items-center rounded-2xl pt-0 pb-3 transition-all duration-300 focus-visible:outline-2 focus-visible:outline-crimson sm:w-36 lg:w-32 xl:w-36 ${
-                          isFeatured
-                            ? "z-10 mx-1 -translate-y-1 scale-110 opacity-100 sm:mx-2"
-                            : "opacity-90 hover:opacity-100"
-                        }`}
-                      >
-                        {garment.source === "telegram" ? (
-                          <span className="absolute top-2 left-1/2 z-20 inline-flex -translate-x-1/2 items-center gap-1 rounded-full border border-gold/45 bg-white/95 px-2.5 py-0.5 text-[10px] font-semibold tracking-wide whitespace-nowrap text-crimson shadow-xs">
-                            <Sparkles
-                              className="h-2.5 w-2.5 text-gold"
-                              aria-hidden="true"
-                            />
-                            Nuevo · Telegram
-                          </span>
-                        ) : null}
-
-                        <div className="relative flex h-44 w-full items-start justify-center sm:h-52 xl:h-56">
-                          <img
-                            src={garment.image}
-                            alt={garment.title}
-                            draggable={false}
-                            className="h-full w-full object-contain object-top mix-blend-multiply select-none"
-                          />
-                        </div>
-                      </motion.button>
-                    );
-                  })}
-                </AnimatePresence>
-              </div>
-
-              {/* Compact Spotlight Bar */}
-              {highlightedGarment && highlightedWorkshop ? (
-                <div className="mx-auto mt-1 max-w-2xl rounded-2xl border border-border-warm/80 bg-linen/60 px-5 py-4 text-center">
-                  <p className="text-xs font-bold tracking-[0.16em] text-ink uppercase sm:text-sm">
-                    {highlightedGarment.title}{" "}
-                    <span className="mx-1 text-ink-muted">·</span>{" "}
-                    <span className="text-gold">
-                      {highlightedGarment.priceLabel}
-                    </span>
-                  </p>
-
-                  <div className="mt-1.5 flex flex-wrap items-center justify-center gap-1.5 text-xs text-ink-muted sm:text-sm">
-                    <Link
-                      href={`/talleres/${highlightedWorkshop.slug}`}
-                      className="inline-flex items-center gap-1 font-semibold text-ink underline-offset-4 hover:text-crimson hover:underline"
-                    >
-                      <span>{highlightedWorkshop.name}</span>
-                      {highlightedWorkshop.verified ? (
-                        <CheckCircle2
-                          className="h-4 w-4 text-whatsapp"
-                          aria-label="Taller verificado"
-                        />
-                      ) : null}
-                    </Link>
-                    <span>·</span>
-                    <span>
-                      Barrio {highlightedWorkshop.neighborhood},{" "}
-                      {highlightedWorkshop.city}
-                    </span>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-                    {highlightedWhatsappUrl ? (
-                      <a
-                        href={highlightedWhatsappUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-2 rounded-full bg-whatsapp px-5 py-2 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-whatsapp-hover sm:text-sm"
-                      >
-                        <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                        <span>Cotizar por WhatsApp</span>
-                      </a>
-                    ) : null}
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setSelectedGarmentId(highlightedGarment.id)
-                      }
-                      className="cursor-pointer rounded-full border border-border-warm bg-white px-5 py-2 text-xs font-semibold text-ink transition-colors hover:border-gold sm:text-sm"
-                    >
-                      Ver detalle
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => toggleFavorite(highlightedGarment.id)}
-                      aria-pressed={isHighlightedFavorite}
-                      aria-label={
-                        isHighlightedFavorite
-                          ? `Quitar ${highlightedGarment.title} de guardados`
-                          : `Guardar ${highlightedGarment.title}`
-                      }
-                      className={`inline-flex cursor-pointer items-center justify-center rounded-full border p-2 transition-colors ${
-                        isHighlightedFavorite
-                          ? "border-crimson bg-crimson/10 text-crimson"
-                          : "border-border-warm bg-white text-ink-muted hover:border-gold hover:text-ink"
-                      }`}
-                    >
-                      <Heart
-                        className={`h-4 w-4 ${
-                          isHighlightedFavorite
-                            ? "fill-crimson text-crimson"
-                            : ""
-                        }`}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-            </div>
+            <LivingRack
+              garments={filteredGarments}
+              favorites={favoriteSet}
+              onToggleFavorite={toggleFavorite}
+              highlightedId={highlightedId}
+              onHighlightChange={setHighlightedId}
+              onOpenGarment={setSelectedGarmentId}
+              manageModal={false}
+              onResetFilters={handleClearFilters}
+              totalCatalogCount={initialGarments.length}
+            />
           </section>
 
           {/* Part B — Cúmulo Completo en Cuadrícula Editorial */}
@@ -815,183 +753,37 @@ export function PercheroCatalogClient({
               </div>
 
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-                {filteredGarments.map((garment) => {
-                  const workshop = WORKSHOP_MAP.get(garment.workshopSlug);
-                  const craft = CRAFT_MAP.get(garment.craftId);
-                  const isFavorite = favoriteSet.has(garment.id);
-                  const whatsappUrl = workshop
-                    ? buildGarmentInquiryUrl(garment, workshop)
-                    : null;
+                <AnimatePresence mode="popLayout">
+                  {filteredGarments.map((garment, index) => {
+                    const workshop = WORKSHOP_MAP.get(garment.workshopSlug);
 
-                  return (
-                    <article
-                      key={garment.id}
-                      className="flex flex-col overflow-hidden rounded-2xl border border-border-warm bg-white transition-colors hover:border-gold/70"
-                    >
-                      {/* Clean pure-white top stage */}
-                      <div className="relative aspect-[4/5] w-full overflow-hidden border-b border-border-warm/60 bg-gallery p-4">
-                        {/* Top-left badge */}
-                        <div className="pointer-events-none absolute top-3 left-3 z-10">
-                          {garment.source === "telegram" ? (
-                            <span className="inline-flex items-center gap-1 rounded-full border border-gold/45 bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-crimson shadow-xs">
-                              <Sparkles
-                                className="h-3 w-3 text-gold"
-                                aria-hidden="true"
-                              />
-                              Nuevo · Telegram
-                            </span>
-                          ) : garment.readyToShip ? (
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-border-warm bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-ink shadow-xs">
-                              <span
-                                className="h-1.5 w-1.5 rounded-full bg-whatsapp"
-                                aria-hidden="true"
-                              />
-                              Entrega inmediata
-                            </span>
-                          ) : (
-                            <span className="inline-flex items-center rounded-full border border-border-warm bg-linen/95 px-2.5 py-1 text-[11px] font-medium text-ink-muted">
-                              En {garment.turnaroundDays} días
-                            </span>
-                          )}
-                        </div>
-
-                        {/* Top-right favorite heart */}
-                        <button
-                          type="button"
-                          onClick={() => toggleFavorite(garment.id)}
-                          aria-pressed={isFavorite}
-                          aria-label={
-                            isFavorite
-                              ? `Quitar ${garment.title} de guardados`
-                              : `Guardar ${garment.title}`
-                          }
-                          className={`absolute top-3 right-3 z-10 inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition-colors ${
-                            isFavorite
-                              ? "border-crimson bg-crimson/10 text-crimson"
-                              : "border-border-warm bg-white/95 text-ink-muted hover:border-gold hover:text-ink"
-                          }`}
-                        >
-                          <Heart
-                            className={`h-4 w-4 ${
-                              isFavorite ? "fill-crimson text-crimson" : ""
-                            }`}
-                            aria-hidden="true"
-                          />
-                        </button>
-
-                        <button
-                          type="button"
-                          onClick={() => setSelectedGarmentId(garment.id)}
-                          aria-label={`Abrir detalle de ${garment.title}`}
-                          className="flex h-full w-full cursor-pointer items-center justify-center focus-visible:outline-2 focus-visible:outline-crimson"
-                        >
-                          <img
-                            src={garment.image}
-                            alt={garment.title}
-                            loading="lazy"
-                            draggable={false}
-                            className="h-full w-full object-contain mix-blend-multiply transition-transform duration-300 hover:scale-[1.03] select-none"
-                          />
-                        </button>
-                      </div>
-
-                      {/* Card body */}
-                      <div className="flex flex-1 flex-col p-4">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted">
-                            <span
-                              className="h-3 w-3 shrink-0 rounded-full border border-ink/20"
-                              style={{ backgroundColor: garment.colorHex }}
-                              aria-hidden="true"
-                            />
-                            <span>{garment.color}</span>
-                          </span>
-
-                          {craft ? (
-                            <span className="rounded-full bg-linen px-2.5 py-0.5 text-[11px] font-semibold text-ink-muted">
-                              {craft.shortName}
-                            </span>
-                          ) : null}
-                        </div>
-
-                        <h3 className="mt-2 line-clamp-2 text-base font-bold leading-snug text-ink">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedGarmentId(garment.id)}
-                            className="cursor-pointer text-left transition-colors hover:text-crimson focus-visible:outline-2 focus-visible:outline-crimson"
-                          >
-                            {garment.title}
-                          </button>
-                        </h3>
-
-                        <p className="mt-1 text-base font-extrabold tracking-wide text-crimson">
-                          {garment.priceLabel}
-                        </p>
-
-                        {/* Compact size pills */}
-                        {garment.sizes.length > 0 ? (
-                          <div
-                            className="mt-2.5 flex flex-wrap gap-1"
-                            aria-label="Tallas disponibles"
-                          >
-                            {garment.sizes.map((size) => (
-                              <span
-                                key={size}
-                                className="rounded-md border border-border-warm bg-linen/70 px-2 py-0.5 text-[11px] font-semibold text-ink"
-                              >
-                                {size}
-                              </span>
-                            ))}
-                          </div>
-                        ) : null}
-
-                        {/* Verified workshop link */}
-                        {workshop ? (
-                          <div className="mt-3">
-                            <Link
-                              href={`/talleres/${workshop.slug}`}
-                              className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink-muted transition-colors hover:text-crimson"
-                            >
-                              <span>{workshop.name}</span>
-                              {workshop.verified ? (
-                                <CheckCircle2
-                                  className="h-3.5 w-3.5 shrink-0 text-whatsapp"
-                                  aria-label="Taller verificado"
-                                />
-                              ) : null}
-                            </Link>
-                          </div>
-                        ) : null}
-
-                        {/* Bottom action row */}
-                        <div className="mt-auto flex items-center gap-2 pt-4">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedGarmentId(garment.id)}
-                            className="flex-1 cursor-pointer rounded-full border border-border-warm bg-white px-3 py-2 text-xs font-semibold text-ink transition-colors hover:border-gold hover:bg-linen"
-                          >
-                            Ver detalle
-                          </button>
-
-                          {whatsappUrl ? (
-                            <a
-                              href={whatsappUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-whatsapp px-3 py-2 text-xs font-semibold text-white transition-colors hover:bg-whatsapp-hover"
-                            >
-                              <MessageCircle
-                                className="h-3.5 w-3.5"
-                                aria-hidden="true"
-                              />
-                              <span>WhatsApp</span>
-                            </a>
-                          ) : null}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
+                    return (
+                      <motion.div
+                        key={garment.id}
+                        layout={!prefersReducedMotion}
+                        exit={
+                          prefersReducedMotion
+                            ? undefined
+                            : { opacity: 0, scale: 0.96 }
+                        }
+                        transition={resolveTransition(prefersReducedMotion, {
+                          duration: 0.24,
+                          ease: EDITORIAL_EASE,
+                        })}
+                      >
+                        <GarmentCard
+                          garment={garment}
+                          workshop={workshop}
+                          isFavorite={favoriteSet.has(garment.id)}
+                          onToggleFavorite={toggleFavorite}
+                          onSelectGarment={setSelectedGarmentId}
+                          index={index}
+                          showWorkshopLink={true}
+                        />
+                      </motion.div>
+                    );
+                  })}
+                </AnimatePresence>
               </div>
             </div>
           </section>

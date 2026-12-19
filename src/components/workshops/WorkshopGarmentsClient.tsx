@@ -2,21 +2,20 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowRight,
   CheckCircle2,
-  Eye,
-  Heart,
   MessageCircle,
   RotateCcw,
 } from "lucide-react";
 import { useFavorites } from "@/components/favorites/FavoritesContext";
 import { GarmentDetailModal } from "@/components/rack/GarmentDetailModal";
+import { GarmentCard } from "@/components/ui/GarmentCard";
 import { GARMENT_SIZES } from "@/data/catalog";
-import {
-  buildGarmentInquiryUrl,
-  buildWorkshopInquiryUrl,
-} from "@/lib/whatsapp";
+import { EDITORIAL_EASE, resolveTransition } from "@/lib/motion";
+import { useHydratedReducedMotion } from "@/lib/useHydratedReducedMotion";
+import { buildWorkshopInquiryUrl } from "@/lib/whatsapp";
 import type {
   Garment,
   GarmentColor,
@@ -33,6 +32,7 @@ export function WorkshopGarmentsClient({
   workshop,
   garments,
 }: WorkshopGarmentsClientProps) {
+  const prefersReducedMotion = useHydratedReducedMotion();
   const { favoriteSet, toggleFavorite } = useFavorites();
   const [selectedSize, setSelectedSize] = useState<GarmentSize | null>(null);
   const [selectedColor, setSelectedColor] = useState<GarmentColor | null>(null);
@@ -286,134 +286,33 @@ export function WorkshopGarmentsClient({
               </div>
             ) : (
               <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredGarments.map((garment) => {
-                  const isFavorite = favoriteSet.has(garment.id);
-                  const garmentWhatsappUrl = buildGarmentInquiryUrl(
-                    garment,
-                    workshop,
-                  );
-
-                  return (
-                    <article
+                <AnimatePresence mode="popLayout">
+                  {filteredGarments.map((garment, index) => (
+                    <motion.div
                       key={garment.id}
-                      className="group flex flex-col overflow-hidden rounded-3xl border border-border-warm bg-white shadow-xs transition-shadow hover:shadow-md"
+                      layout={!prefersReducedMotion}
+                      exit={
+                        prefersReducedMotion
+                          ? undefined
+                          : { opacity: 0, scale: 0.96 }
+                      }
+                      transition={resolveTransition(prefersReducedMotion, {
+                        duration: 0.24,
+                        ease: EDITORIAL_EASE,
+                      })}
                     >
-                      <div className="relative aspect-[4/5] overflow-hidden border-b border-border-warm bg-white p-5">
-                        <button
-                          type="button"
-                          onClick={() => setSelectedGarmentId(garment.id)}
-                          aria-label={`Ver detalle de ${garment.title}`}
-                          className="flex h-full w-full cursor-pointer items-center justify-center rounded-2xl focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-crimson"
-                        >
-                          <img
-                            src={garment.image}
-                            alt={garment.title}
-                            loading="lazy"
-                            className="h-full w-full object-contain mix-blend-multiply transition-transform duration-300 group-hover:scale-[1.03]"
-                          />
-                        </button>
-
-                        <div className="pointer-events-none absolute top-3.5 left-3.5 flex flex-wrap gap-1.5">
-                          <span className="rounded-full border border-border-warm bg-linen/95 px-3 py-1 text-[11px] font-semibold text-ink shadow-xs">
-                            {garment.readyToShip
-                              ? "Entrega inmediata"
-                              : `En ${garment.turnaroundDays} días`}
-                          </span>
-                          {garment.source === "telegram" ? (
-                            <span className="rounded-full bg-crimson px-3 py-1 text-[11px] font-semibold text-white shadow-xs">
-                              Nuevo · Telegram
-                            </span>
-                          ) : null}
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={() => toggleFavorite(garment.id)}
-                          aria-label={
-                            isFavorite
-                              ? `Quitar ${garment.title} de guardados`
-                              : `Guardar ${garment.title} en favoritos`
-                          }
-                          aria-pressed={isFavorite}
-                          className="absolute top-3.5 right-3.5 flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border border-border-warm bg-white/95 text-ink shadow-xs transition-colors hover:border-crimson/40"
-                        >
-                          <Heart
-                            className={`h-4 w-4 transition-colors ${
-                              isFavorite
-                                ? "fill-crimson text-crimson"
-                                : "text-ink-muted"
-                            }`}
-                            aria-hidden="true"
-                          />
-                        </button>
-                      </div>
-
-                      <div className="flex flex-1 flex-col justify-between p-5">
-                        <div>
-                          <div className="flex items-start justify-between gap-3">
-                            <h3 className="font-display text-2xl leading-snug font-semibold text-ink">
-                              {garment.title}
-                            </h3>
-                            <span className="shrink-0 pt-0.5 text-sm font-bold text-crimson">
-                              {garment.priceLabel}
-                            </span>
-                          </div>
-
-                          <div className="mt-2.5 flex flex-wrap items-center gap-2">
-                            <span className="inline-flex items-center gap-1.5 rounded-full border border-border-warm bg-linen px-2.5 py-0.5 text-[11px] font-medium text-ink">
-                              <span
-                                className="h-2.5 w-2.5 rounded-full border border-black/15"
-                                style={{ backgroundColor: garment.colorHex }}
-                                aria-hidden="true"
-                              />
-                              {garment.color}
-                            </span>
-                            {garment.sizes.map((size) => (
-                              <span
-                                key={size}
-                                className="rounded-full border border-border-warm bg-white px-2.5 py-0.5 text-[11px] font-semibold text-ink-muted"
-                              >
-                                {size}
-                              </span>
-                            ))}
-                          </div>
-
-                          <p className="mt-3 text-xs font-medium text-ink-muted">
-                            {garment.fabric} · {garment.technique}
-                          </p>
-
-                          <p className="mt-3 border-t border-border-warm pt-3 text-xs leading-relaxed text-ink-muted">
-                            {garment.detailNote}
-                          </p>
-                        </div>
-
-                        <div className="mt-5 flex flex-wrap items-center gap-2">
-                          <button
-                            type="button"
-                            onClick={() => setSelectedGarmentId(garment.id)}
-                            className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full border border-border-warm bg-linen px-4 py-2.5 text-xs font-semibold text-ink transition-colors hover:border-gold hover:bg-linen-deep"
-                          >
-                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>Ver detalle</span>
-                          </button>
-
-                          <a
-                            href={garmentWhatsappUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full bg-whatsapp px-4 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-whatsapp-hover"
-                          >
-                            <MessageCircle
-                              className="h-3.5 w-3.5"
-                              aria-hidden="true"
-                            />
-                            <span>Cotizar por WhatsApp</span>
-                          </a>
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
+                      <GarmentCard
+                        garment={garment}
+                        workshop={workshop}
+                        isFavorite={favoriteSet.has(garment.id)}
+                        onToggleFavorite={toggleFavorite}
+                        onSelectGarment={setSelectedGarmentId}
+                        index={index}
+                        showWorkshopLink={false}
+                      />
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
               </div>
             )}
           </>

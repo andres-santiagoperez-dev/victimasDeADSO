@@ -5,11 +5,11 @@ import Link from "next/link";
 import {
   motion,
   useMotionValue,
-  useReducedMotion,
   useSpring,
 } from "framer-motion";
 import { ArrowUpRight, BadgeCheck, MessageCircle } from "lucide-react";
 import { CRAFT_MAP, SEED_GARMENTS, SEED_WORKSHOPS } from "@/data/catalog";
+import { useHydratedReducedMotion } from "@/lib/useHydratedReducedMotion";
 import { buildWorkshopInquiryUrl } from "@/lib/whatsapp";
 import type { Garment, Workshop } from "@/types/domain";
 
@@ -168,7 +168,7 @@ function WorkshopFanCard({
 }
 
 export function WorkshopFan({ garments = SEED_GARMENTS }: WorkshopFanProps) {
-  const prefersReducedMotion = useReducedMotion() ?? false;
+  const prefersReducedMotion = useHydratedReducedMotion();
 
   const garmentCounts = new Map<string, number>();
   for (const garment of garments) {

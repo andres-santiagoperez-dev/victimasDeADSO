@@ -1,26 +1,35 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
-  CheckCircle2,
+  AnimatePresence,
+  motion,
+  type PanInfo,
+} from "framer-motion";
+import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Heart,
   Layers,
   MessageCircle,
   Mic,
   Scissors,
-  Sparkles,
   X,
 } from "lucide-react";
+import { FavoriteButton } from "@/components/ui/FavoriteButton";
 import { CRAFT_MAP, WORKSHOP_MAP } from "@/data/catalog";
+import {
+  EDITORIAL_EASE,
+  MODAL_SPRING,
+  PILL_SPRING,
+  resolveTransition,
+} from "@/lib/motion";
+import { useHydratedReducedMotion } from "@/lib/useHydratedReducedMotion";
 import { buildGarmentInquiryUrl } from "@/lib/whatsapp";
-import type { Garment } from "@/types/domain";
+import type { Garment, GarmentSize } from "@/types/domain";
 
-interface GarmentDetailModalProps {
+export interface GarmentDetailModalProps {
   garment: Garment | null;
   garments: Garment[];
   isFavorite: boolean;
@@ -30,6 +39,13 @@ interface GarmentDetailModalProps {
 }
 
 type DetailTab = "vista" | "ficha";
+type SlideDirection = 1 | -1;
+
+const SWIPE_THRESHOLD_PX = 55;
+
+function wrapIndex(index: number, length: number): number {
+  return (index + length) % length;
+}
 
 export function GarmentDetailModal({
   garment,
@@ -39,8 +55,12 @@ export function GarmentDetailModal({
   onSelectGarment,
   onToggleFavorite,
 }: GarmentDetailModalProps) {
-  const prefersReducedMotion = useReducedMotion();
+  const prefersReducedMotion = useHydratedReducedMotion();
   const [activeTab, setActiveTab] = useState<DetailTab>("vista");
+  const [selectedSize, setSelectedSize] = useState<GarmentSize | undefined>(
+    garment?.sizes[0],
+  );
+  const [direction, setDirection] = useState<SlideDirection>(1);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
 
@@ -49,10 +69,33 @@ export function GarmentDetailModal({
     ? garments.findIndex((item) => item.id === garment.id)
     : -1;
   const hasMultiple = garments.length > 1 && currentIndex !== -1;
+  const showFarNeighbors = garments.length >= 5 && currentIndex !== -1;
+
+  const prevGarment =
+    hasMultiple
+      ? garments[wrapIndex(currentIndex - 1, garments.length)]
+      : null;
+  const nextGarment =
+    hasMultiple
+      ? garments[wrapIndex(currentIndex + 1, garments.length)]
+      : null;
+  const prevFarGarment =
+    showFarNeighbors
+      ? garments[wrapIndex(currentIndex - 2, garments.length)]
+      : null;
+  const nextFarGarment =
+    showFarNeighbors
+      ? garments[wrapIndex(currentIndex + 2, garments.length)]
+      : null;
+
+  useEffect(() => {
+    setSelectedSize(garment?.sizes[0]);
+  }, [garment?.id, garment?.sizes]);
 
   useEffect(() => {
     if (!isOpen) {
       setActiveTab("vista");
+      setDirection(1);
       return;
     }
 
@@ -70,6 +113,26 @@ export function GarmentDetailModal({
       previousFocusRef.current?.focus();
     };
   }, [isOpen]);
+
+  const handlePrevious = useCallback(() => {
+    if (!hasMultiple) return;
+    setDirection(-1);
+    onSelectGarment(garments[wrapIndex(currentIndex - 1, garments.length)].id);
+  }, [hasMultiple, currentIndex, garments, onSelectGarment]);
+
+  const handleNext = useCallback(() => {
+    if (!hasMultiple) return;
+    setDirection(1);
+    onSelectGarment(garments[wrapIndex(currentIndex + 1, garments.length)].id);
+  }, [hasMultiple, currentIndex, garments, onSelectGarment]);
+
+  const handleSelectNeighbor = (
+    garmentId: string,
+    nextDirection: SlideDirection,
+  ) => {
+    setDirection(nextDirection);
+    onSelectGarment(garmentId);
+  };
 
   useEffect(() => {
     if (!isOpen) {
@@ -89,13 +152,10 @@ export function GarmentDetailModal({
 
       if (event.key === "ArrowLeft") {
         event.preventDefault();
-        const prevIndex =
-          (currentIndex - 1 + garments.length) % garments.length;
-        onSelectGarment(garments[prevIndex].id);
+        handlePrevious();
       } else if (event.key === "ArrowRight") {
         event.preventDefault();
-        const nextIndex = (currentIndex + 1) % garments.length;
-        onSelectGarment(garments[nextIndex].id);
+        handleNext();
       }
     };
 
@@ -103,24 +163,37 @@ export function GarmentDetailModal({
     return () => {
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, garments, currentIndex, hasMultiple, onClose, onSelectGarment]);
-
-  const handlePrevious = () => {
-    if (!hasMultiple) return;
-    const prevIndex = (currentIndex - 1 + garments.length) % garments.length;
-    onSelectGarment(garments[prevIndex].id);
-  };
-
-  const handleNext = () => {
-    if (!hasMultiple) return;
-    const nextIndex = (currentIndex + 1) % garments.length;
-    onSelectGarment(garments[nextIndex].id);
-  };
+  }, [isOpen, hasMultiple, onClose, handlePrevious, handleNext]);
 
   const workshop = garment ? WORKSHOP_MAP.get(garment.workshopSlug) : undefined;
   const craft = garment ? CRAFT_MAP.get(garment.craftId) : undefined;
   const whatsappUrl =
-    garment && workshop ? buildGarmentInquiryUrl(garment, workshop) : null;
+    garment && workshop
+      ? buildGarmentInquiryUrl(garment, workshop, selectedSize)
+      : null;
+
+  const modalTransition = resolveTransition(prefersReducedMotion, {
+    duration: 0.22,
+    ease: EDITORIAL_EASE,
+  });
+  const slideTransition = resolveTransition(prefersReducedMotion, MODAL_SPRING);
+  const pillTransition = resolveTransition(prefersReducedMotion, PILL_SPRING);
+  const fadeTransition = resolveTransition(prefersReducedMotion, {
+    duration: 0.28,
+    ease: EDITORIAL_EASE,
+  });
+
+  const handleDragEnd = (_event: MouseEvent | TouchEvent | PointerEvent, info: PanInfo) => {
+    if (!hasMultiple || prefersReducedMotion) {
+      return;
+    }
+
+    if (info.offset.x < -SWIPE_THRESHOLD_PX) {
+      handleNext();
+    } else if (info.offset.x > SWIPE_THRESHOLD_PX) {
+      handlePrevious();
+    }
+  };
 
   return (
     <AnimatePresence>
@@ -130,26 +203,29 @@ export function GarmentDetailModal({
           role="dialog"
           aria-modal="true"
           aria-labelledby="garment-modal-title"
+          data-testid="garment-detail-modal"
           initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
           animate={{ opacity: 1 }}
-          exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0 }}
-          transition={{ duration: prefersReducedMotion ? 0.01 : 0.22 }}
-          className="fixed inset-0 z-50 flex flex-col bg-white/92 backdrop-blur-xl"
+          exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+          transition={modalTransition}
+          className="fixed inset-0 z-[70] flex flex-col overflow-x-hidden overflow-y-auto bg-gallery"
           onClick={(event) => {
             if (event.target === event.currentTarget) {
               onClose();
             }
           }}
         >
-          {/* Top bar */}
-          <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-4 sm:px-8 sm:pt-6">
-            <div className="flex items-center gap-2.5 text-xs font-medium tracking-[0.14em] text-ink-muted uppercase">
-              <span>{craft ? craft.name : "Vitrina Cartago"}</span>
-              {hasMultiple ? (
-                <span className="text-ink-muted/70">
-                  · {currentIndex + 1} / {garments.length}
-                </span>
-              ) : null}
+          <div
+            className="mx-auto flex w-full max-w-6xl items-center justify-between px-4 pt-4 sm:px-8 sm:pt-6"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <div className="flex min-w-0 items-center gap-2.5 text-xs font-medium tracking-[0.14em] text-ink-muted uppercase">
+              <span className="truncate">
+                {craft ? craft.name : "Vitrina Cartago"}
+              </span>
+              <span className="shrink-0 text-ink-muted/70">
+                {currentIndex + 1} / {garments.length}
+              </span>
             </div>
 
             <button
@@ -157,78 +233,201 @@ export function GarmentDetailModal({
               type="button"
               onClick={onClose}
               aria-label="Cerrar detalle"
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-warm bg-white px-4 py-2 text-xs font-semibold tracking-[0.08em] text-ink uppercase shadow-xs transition-colors hover:border-ink hover:bg-linen"
+              data-testid="modal-close-btn"
+              className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full border border-border-warm bg-white px-4 py-2 text-xs font-semibold tracking-[0.08em] text-ink uppercase shadow-xs transition-colors hover:border-ink hover:bg-linen"
             >
               <span>Cerrar</span>
               <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
 
-          {/* Main stage */}
-          <div className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-6 sm:px-12">
-            {/* Prev / Next arrows */}
-            {hasMultiple ? (
-              <>
-                <button
-                  type="button"
-                  onClick={handlePrevious}
-                  aria-label="Prenda anterior"
-                  className="fixed top-1/2 left-3 z-10 hidden -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border-warm bg-white/95 p-3 text-ink shadow-md transition-all hover:scale-105 hover:border-gold sm:left-6 md:inline-flex"
-                >
-                  <ChevronLeft className="h-5 w-5" aria-hidden="true" />
-                </button>
-                <button
-                  type="button"
-                  onClick={handleNext}
-                  aria-label="Siguiente prenda"
-                  className="fixed top-1/2 right-3 z-10 hidden -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border-warm bg-white/95 p-3 text-ink shadow-md transition-all hover:scale-105 hover:border-gold sm:right-6 md:inline-flex"
-                >
-                  <ChevronRight className="h-5 w-5" aria-hidden="true" />
-                </button>
-              </>
-            ) : null}
-
-            <motion.div
-              key={garment.id}
-              initial={
-                prefersReducedMotion
-                  ? { opacity: 1 }
-                  : { opacity: 0, y: 10, scale: 0.985 }
-              }
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={
-                prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -8 }
-              }
-              transition={{ duration: prefersReducedMotion ? 0.01 : 0.24 }}
-              className="flex w-full max-w-2xl flex-col items-center text-center"
-            >
-              {/* Status pills */}
-              <div className="mb-3 flex flex-wrap items-center justify-center gap-2">
-                {garment.source === "telegram" ? (
-                  <span className="inline-flex items-center gap-1 rounded-full border border-gold/40 bg-linen px-3 py-1 text-[11px] font-semibold tracking-wide text-crimson">
-                    <Sparkles className="h-3 w-3 text-gold" aria-hidden="true" />
-                    Nuevo · Publicado por Telegram
-                  </span>
-                ) : null}
-                <span className="inline-flex items-center gap-1 rounded-full border border-border-warm bg-linen px-3 py-1 text-[11px] font-medium text-ink-muted">
-                  {garment.readyToShip
-                    ? "Entrega inmediata"
-                    : `Confección en ${garment.turnaroundDays} días`}
-                </span>
-              </div>
-
-              {/* Center Stage: Garment View vs Craft Spec */}
+          <div
+            className="relative mx-auto flex w-full max-w-6xl flex-1 flex-col items-center px-4 py-5 sm:px-8 sm:py-6"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <AnimatePresence mode="wait" initial={false}>
               {activeTab === "vista" ? (
-                <div className="relative flex min-h-[260px] w-full items-center justify-center py-2 sm:min-h-[320px]">
-                  <img
-                    src={garment.image}
-                    alt={garment.title}
-                    draggable={false}
-                    className="max-h-[44vh] w-auto object-contain mix-blend-multiply drop-shadow-2xl select-none"
+                <motion.div
+                  key="modal-vista-stage"
+                  initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+                  transition={fadeTransition}
+                  className="relative h-[min(44vh,380px)] w-full overflow-hidden sm:h-[min(48vh,460px)] lg:h-[min(50vh,500px)]"
+                >
+                  <div
+                    data-testid="modal-chrome-rod"
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-3 top-[14px] z-20 h-2.5 rounded-full sm:inset-x-6 sm:top-[18px]"
+                    style={{
+                      background:
+                        "linear-gradient(180deg, #ffffff 0%, #f3f3f3 18%, #cfcfcf 42%, #9d9d9d 58%, #d8d8d8 78%, #f7f7f7 100%)",
+                      boxShadow:
+                        "0 1px 2px rgba(26, 22, 20, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.95), inset 0 -1px 0 rgba(80, 80, 80, 0.18)",
+                    }}
                   />
-                </div>
+
+                  {prevFarGarment ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelectNeighbor(prevFarGarment.id, -1)
+                      }
+                      aria-label={`Ver ${prevFarGarment.title}`}
+                      className="absolute top-0 left-0 z-[3] hidden h-full w-[18%] origin-[50%_3%] cursor-pointer overflow-visible lg:block"
+                      style={{
+                        filter: "blur(9px)",
+                        transform: "scale(0.64)",
+                        opacity: 0.22,
+                      }}
+                    >
+                      <img
+                        src={prevFarGarment.image}
+                        alt=""
+                        draggable={false}
+                        className="pointer-events-none h-full w-auto object-contain mix-blend-multiply select-none"
+                      />
+                    </button>
+                  ) : null}
+
+                  {nextFarGarment ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        handleSelectNeighbor(nextFarGarment.id, 1)
+                      }
+                      aria-label={`Ver ${nextFarGarment.title}`}
+                      className="absolute top-0 right-0 z-[3] hidden h-full w-[18%] origin-[50%_3%] cursor-pointer overflow-visible lg:block"
+                      style={{
+                        filter: "blur(9px)",
+                        transform: "scale(0.64)",
+                        opacity: 0.22,
+                      }}
+                    >
+                      <img
+                        src={nextFarGarment.image}
+                        alt=""
+                        draggable={false}
+                        className="pointer-events-none ml-auto h-full w-auto object-contain mix-blend-multiply select-none"
+                      />
+                    </button>
+                  ) : null}
+
+                  {prevGarment ? (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectNeighbor(prevGarment.id, -1)}
+                      aria-label={`Ver ${prevGarment.title}`}
+                      data-testid="modal-neighbor-prev"
+                      className="absolute top-0 -left-6 z-[15] h-full w-[28%] origin-[50%_3%] scale-[0.78] cursor-pointer overflow-visible opacity-45 mix-blend-multiply transition-opacity hover:opacity-65 sm:left-0 sm:w-[26%] md:left-2"
+                      style={{ filter: "blur(5px)" }}
+                    >
+                      <img
+                        src={prevGarment.image}
+                        alt=""
+                        draggable={false}
+                        className="pointer-events-none h-full w-auto object-contain mix-blend-multiply select-none"
+                      />
+                    </button>
+                  ) : null}
+
+                  {nextGarment ? (
+                    <button
+                      type="button"
+                      onClick={() => handleSelectNeighbor(nextGarment.id, 1)}
+                      aria-label={`Ver ${nextGarment.title}`}
+                      data-testid="modal-neighbor-next"
+                      className="absolute top-0 -right-6 z-[15] h-full w-[28%] origin-[50%_3%] scale-[0.78] cursor-pointer overflow-visible opacity-45 mix-blend-multiply transition-opacity hover:opacity-65 sm:right-0 sm:w-[26%] md:right-2"
+                      style={{ filter: "blur(5px)" }}
+                    >
+                      <img
+                        src={nextGarment.image}
+                        alt=""
+                        draggable={false}
+                        className="pointer-events-none ml-auto h-full w-auto object-contain mix-blend-multiply select-none"
+                      />
+                    </button>
+                  ) : null}
+
+                  <div className="absolute inset-0 z-10 flex items-start justify-center">
+                    <AnimatePresence custom={direction} initial={false} mode="popLayout">
+                      <motion.div
+                        key={garment.id}
+                        custom={direction}
+                        initial={
+                          prefersReducedMotion
+                            ? { opacity: 1, x: 0, scale: 1 }
+                            : {
+                                opacity: 0,
+                                x: direction * 72,
+                                scale: 0.94,
+                              }
+                        }
+                        animate={{ opacity: 1, x: 0, scale: 1 }}
+                        exit={
+                          prefersReducedMotion
+                            ? { opacity: 1, x: 0, scale: 1 }
+                            : {
+                                opacity: 0,
+                                x: direction * -72,
+                                scale: 0.94,
+                              }
+                        }
+                        transition={slideTransition}
+                        drag={
+                          hasMultiple && !prefersReducedMotion ? "x" : false
+                        }
+                        dragConstraints={{ left: 0, right: 0 }}
+                        dragElastic={0.18}
+                        onDragEnd={handleDragEnd}
+                        className="flex h-full w-[58%] max-w-[280px] cursor-grab items-start justify-center mix-blend-multiply active:cursor-grabbing sm:w-[46%] sm:max-w-[320px] lg:w-[38%] lg:max-w-[360px]"
+                        style={{ top: 0 }}
+                      >
+                        <img
+                          src={garment.image}
+                          alt={garment.title}
+                          draggable={false}
+                          data-testid="modal-active-garment"
+                          className="h-full w-auto max-w-full object-contain mix-blend-multiply select-none"
+                          style={{ filter: "blur(0px)" }}
+                        />
+                      </motion.div>
+                    </AnimatePresence>
+                  </div>
+
+                  {hasMultiple ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={handlePrevious}
+                        aria-label="Prenda anterior"
+                        data-testid="modal-prev-btn"
+                        className="absolute top-1/2 left-1 z-30 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border-warm bg-white/95 text-ink shadow-md transition-colors hover:border-gold sm:left-2 sm:h-11 sm:w-11"
+                      >
+                        <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleNext}
+                        aria-label="Siguiente prenda"
+                        data-testid="modal-next-btn"
+                        className="absolute top-1/2 right-1 z-30 inline-flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border border-border-warm bg-white/95 text-ink shadow-md transition-colors hover:border-gold sm:right-2 sm:h-11 sm:w-11"
+                      >
+                        <ChevronRight className="h-5 w-5" aria-hidden="true" />
+                      </button>
+                    </>
+                  ) : null}
+                </motion.div>
               ) : (
-                <div className="my-2 w-full rounded-2xl border border-border-warm bg-linen/85 p-5 text-left shadow-sm sm:p-6">
+                <motion.div
+                  key="modal-ficha-panel"
+                  data-testid="modal-ficha-panel"
+                  initial={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={prefersReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+                  transition={fadeTransition}
+                  className="my-2 w-full max-w-2xl rounded-2xl border border-border-warm bg-linen/85 p-5 text-left shadow-sm sm:p-6"
+                >
                   <p className="text-sm leading-relaxed text-ink">
                     {garment.description}
                   </p>
@@ -290,22 +489,6 @@ export function GarmentDetailModal({
                         <span>{garment.color}</span>
                       </span>
                     </div>
-
-                    {garment.sizes.length > 0 ? (
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[11px] font-semibold tracking-[0.12em] text-ink-muted uppercase">
-                          Tallas
-                        </span>
-                        {garment.sizes.map((size) => (
-                          <span
-                            key={size}
-                            className="rounded-md border border-border-warm bg-linen px-2 py-0.5 text-xs font-semibold text-ink"
-                          >
-                            {size}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null}
                   </div>
 
                   {garment.detailNote ? (
@@ -331,174 +514,140 @@ export function GarmentDetailModal({
                       </div>
                     </div>
                   ) : null}
-                </div>
+                </motion.div>
               )}
+            </AnimatePresence>
 
-              {/* Toggle pill underneath stage */}
+            <div className="mt-4 flex w-full max-w-2xl flex-col items-center text-center">
+              <h2
+                id="garment-modal-title"
+                data-testid="modal-garment-title"
+                className="text-base font-bold tracking-[0.18em] text-ink uppercase sm:text-lg"
+              >
+                {garment.title}
+              </h2>
+              <p className="mt-1.5 text-lg font-semibold text-gold sm:text-xl">
+                {garment.priceLabel}
+              </p>
+
               <div
                 role="group"
                 aria-label="Cambiar vista de la prenda"
-                className="mt-3 inline-flex items-center rounded-full border border-border-warm bg-linen p-1"
+                className="relative mt-4 inline-flex items-center rounded-full border border-border-warm bg-linen p-1"
               >
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("vista")}
-                  aria-pressed={activeTab === "vista"}
-                  className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
-                    activeTab === "vista"
-                      ? "bg-white text-ink shadow-xs"
-                      : "text-ink-muted hover:text-ink"
-                  }`}
-                >
-                  Vista prenda
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab("ficha")}
-                  aria-pressed={activeTab === "ficha"}
-                  className={`cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
-                    activeTab === "ficha"
-                      ? "bg-white text-ink shadow-xs"
-                      : "text-ink-muted hover:text-ink"
-                  }`}
-                >
-                  Ficha artesanal
-                </button>
-              </div>
+                {(
+                  [
+                    { id: "vista", label: "Vista prenda", testId: "modal-tab-vista" },
+                    { id: "ficha", label: "Ficha artesanal", testId: "modal-tab-ficha" },
+                  ] as const
+                ).map((tab) => {
+                  const isActive = activeTab === tab.id;
 
-              {/* Spaced uppercase name + price */}
-              <div className="mt-6 flex flex-col items-center gap-1.5">
-                <h2
-                  id="garment-modal-title"
-                  className="text-base font-bold tracking-[0.16em] text-ink uppercase sm:text-lg"
-                >
-                  {garment.title}
-                </h2>
-                <p className="text-lg font-bold tracking-wide text-gold sm:text-xl">
-                  {garment.priceLabel}
-                </p>
-
-                <div className="mt-1.5 flex flex-wrap items-center justify-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-border-warm bg-linen/80 px-2.5 py-1 text-xs font-medium text-ink">
-                    <span
-                      className="h-3 w-3 shrink-0 rounded-full border border-ink/20"
-                      style={{ backgroundColor: garment.colorHex }}
-                      aria-hidden="true"
-                    />
-                    <span>{garment.color}</span>
-                  </span>
-                  {garment.sizes.length > 0 ? (
-                    <div
-                      className="flex flex-wrap items-center justify-center gap-1"
-                      aria-label="Tallas disponibles"
+                  return (
+                    <button
+                      key={tab.id}
+                      type="button"
+                      onClick={() => setActiveTab(tab.id)}
+                      aria-pressed={isActive}
+                      data-testid={tab.testId}
+                      className={`relative cursor-pointer rounded-full px-4 py-1.5 text-xs font-semibold transition-colors ${
+                        isActive ? "text-ink" : "text-ink-muted hover:text-ink"
+                      }`}
                     >
-                      {garment.sizes.map((size) => (
-                        <span
-                          key={size}
-                          className="rounded-md border border-border-warm bg-white px-2 py-0.5 text-[11px] font-semibold text-ink"
-                        >
-                          {size}
-                        </span>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-              </div>
-
-              {/* Verified workshop card strip */}
-              {workshop ? (
-                <Link
-                  href={`/talleres/${workshop.slug}`}
-                  onClick={onClose}
-                  className="mt-4 inline-flex items-center gap-3 rounded-2xl border border-border-warm bg-linen/70 px-4 py-2.5 text-left transition-colors hover:border-gold hover:bg-linen"
-                >
-                  <div className="flex flex-col">
-                    <span className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink">
-                      {workshop.name}
-                      {workshop.verified ? (
-                        <CheckCircle2
-                          className="h-4 w-4 text-whatsapp"
-                          aria-label="Taller verificado"
+                      {isActive ? (
+                        <motion.span
+                          layoutId="modal-view-tab"
+                          className="absolute inset-0 rounded-full bg-white shadow-xs"
+                          transition={pillTransition}
+                          aria-hidden="true"
                         />
                       ) : null}
-                    </span>
-                    <span className="text-xs text-ink-muted">
-                      Maestra {workshop.masterName} · Barrio{" "}
-                      {workshop.neighborhood}, {workshop.city}
-                    </span>
-                  </div>
-                </Link>
+                      <span className="relative z-10">{tab.label}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              {garment.sizes.length > 0 ? (
+                <div
+                  data-testid="modal-size-selector"
+                  className="mt-4 flex flex-wrap items-center justify-center gap-2"
+                  role="group"
+                  aria-label="Seleccionar talla"
+                >
+                  {garment.sizes.map((size) => {
+                    const isSelected = selectedSize === size;
+                    const isMadeToMeasure = size === "A medida";
+
+                    return (
+                      <button
+                        key={size}
+                        type="button"
+                        onClick={() => setSelectedSize(size)}
+                        aria-pressed={isSelected}
+                        data-testid={`modal-size-${size}`}
+                        className={`inline-flex h-10 min-w-10 cursor-pointer items-center justify-center rounded-full border px-3 text-xs font-semibold transition-colors ${
+                          isMadeToMeasure ? "min-w-[5.5rem]" : ""
+                        } ${
+                          isSelected
+                            ? "border-ink bg-ink text-white ring-2 ring-ink/20 ring-offset-2"
+                            : "border-border-warm bg-white text-ink hover:border-crimson"
+                        }`}
+                      >
+                        {size}
+                      </button>
+                    );
+                  })}
+                </div>
               ) : null}
 
-              {/* Primary CTA row */}
-              <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <div className="mt-5 flex flex-wrap items-center justify-center gap-3">
                 {whatsappUrl ? (
                   <a
                     href={whatsappUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 rounded-full bg-whatsapp px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-whatsapp-hover"
+                    data-testid="modal-whatsapp-cta"
+                    className="inline-flex items-center gap-2 rounded-full bg-whatsapp px-7 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-whatsapp-hover"
                   >
                     <MessageCircle className="h-4 w-4" aria-hidden="true" />
                     <span>Cotizar por WhatsApp</span>
                   </a>
                 ) : null}
 
-                <button
-                  type="button"
-                  onClick={() => onToggleFavorite(garment.id)}
-                  aria-pressed={isFavorite}
-                  aria-label={
-                    isFavorite ? "Quitar de guardados" : "Guardar prenda"
-                  }
-                  className={`inline-flex cursor-pointer items-center gap-2 rounded-full border px-4 py-3 text-sm font-medium transition-colors ${
-                    isFavorite
-                      ? "border-crimson bg-crimson/10 text-crimson"
-                      : "border-border-warm bg-white text-ink hover:border-gold"
-                  }`}
-                >
-                  <Heart
-                    className={`h-4 w-4 ${isFavorite ? "fill-crimson text-crimson" : ""}`}
-                    aria-hidden="true"
-                  />
-                  <span className="sr-only sm:not-sr-only">
-                    {isFavorite ? "Guardada" : "Guardar"}
-                  </span>
-                </button>
+                <FavoriteButton
+                  isFavorite={isFavorite}
+                  onToggle={() => onToggleFavorite(garment.id)}
+                  garmentTitle={garment.title}
+                  variant="icon"
+                  size="lg"
+                  testId="modal-favorite-btn"
+                />
+              </div>
 
-                {workshop ? (
+              {workshop ? (
+                <div className="mt-3 flex flex-col items-center gap-1.5">
                   <Link
                     href={`/talleres/${workshop.slug}`}
                     onClick={onClose}
-                    className="inline-flex items-center rounded-full px-4 py-3 text-sm font-semibold text-ink underline-offset-4 transition-colors hover:text-crimson hover:underline"
+                    className="text-sm font-medium text-ink underline underline-offset-4 transition-colors hover:text-crimson"
                   >
-                    Ver perfil del taller
+                    Ver taller · {workshop.name} ({workshop.neighborhood})
                   </Link>
-                ) : null}
-              </div>
-
-              {/* Mobile prev/next controls */}
-              {hasMultiple ? (
-                <div className="mt-6 flex items-center gap-4 md:hidden">
-                  <button
-                    type="button"
-                    onClick={handlePrevious}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-warm bg-white px-4 py-2 text-xs font-semibold text-ink"
-                  >
-                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-                    Anterior
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleNext}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded-full border border-border-warm bg-white px-4 py-2 text-xs font-semibold text-ink"
-                  >
-                    Siguiente
-                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
-                  </button>
+                  <p className="text-xs font-medium tracking-wide text-ink-muted">
+                    {garment.readyToShip
+                      ? "Entrega inmediata"
+                      : `Confección en ${garment.turnaroundDays} días`}
+                  </p>
                 </div>
-              ) : null}
-            </motion.div>
+              ) : (
+                <p className="mt-4 text-xs font-medium tracking-wide text-ink-muted">
+                  {garment.readyToShip
+                    ? "Entrega inmediata"
+                    : `Confección en ${garment.turnaroundDays} días`}
+                </p>
+              )}
+            </div>
           </div>
         </motion.div>
       ) : null}
