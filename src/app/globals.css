@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme {
+  --color-gallery: #FFFFFF;
+  --color-linen: #FAF7F2;
+  --color-linen-deep: #F2ECE3;
+  --color-ink: #1A1614;
+  --color-ink-muted: #6B625B;
+  --color-crimson: #7C2230;
+  --color-crimson-dark: #4A121C;
+  --color-gold: #C59341;
+  --color-whatsapp: #1E7E4E;
+  --color-whatsapp-hover: #17653E;
+  --color-border-warm: #E8DFD3;
+
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-condensed: "Barlow Condensed", ui-sans-serif, system-ui, sans-serif;
+
+  --animate-hilvan-marquee: hilvan-marquee 34s linear infinite;
+
+  @keyframes hilvan-marquee {
+    0% {
+      transform: translate3d(0, 0, 0);
+    }
+    100% {
+      transform: translate3d(-50%, 0, 0);
+    }
+  }
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+    background-color: var(--color-gallery);
+    color: var(--color-ink);
+  }
+
+  body {
+    background-color: var(--color-gallery);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-crimson);
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .gpu-transform {
+    transform: translateZ(0);
+    backface-visibility: hidden;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .gpu-transform {
+    transform: none;
+  }
+}
