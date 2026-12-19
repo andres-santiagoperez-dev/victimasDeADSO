@@ -14,6 +14,7 @@ import {
   Layers,
   MessageCircle,
   Mic,
+  Package,
   Scissors,
   X,
 } from "lucide-react";
@@ -25,6 +26,7 @@ import {
   PILL_SPRING,
   resolveTransition,
 } from "@/lib/motion";
+import { getGarmentStockInfo } from "@/lib/stock";
 import { useHydratedReducedMotion } from "@/lib/useHydratedReducedMotion";
 import { buildGarmentInquiryUrl } from "@/lib/whatsapp";
 import type { Garment, GarmentSize } from "@/types/domain";
@@ -167,6 +169,7 @@ export function GarmentDetailModal({
 
   const workshop = garment ? WORKSHOP_MAP.get(garment.workshopSlug) : undefined;
   const craft = garment ? CRAFT_MAP.get(garment.craftId) : undefined;
+  const stockInfo = garment ? getGarmentStockInfo(garment) : null;
   const whatsappUrl =
     garment && workshop
       ? buildGarmentInquiryUrl(garment, workshop, selectedSize)
@@ -432,7 +435,7 @@ export function GarmentDetailModal({
                     {garment.description}
                   </p>
 
-                  <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-border-warm pt-4 sm:grid-cols-3">
+                  <dl className="mt-4 grid grid-cols-1 gap-3 border-t border-border-warm pt-4 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="rounded-xl bg-white/80 p-3">
                       <dt className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] text-ink-muted uppercase">
                         <Layers
@@ -473,6 +476,24 @@ export function GarmentDetailModal({
                           : `${garment.turnaroundDays} días hábiles`}
                       </dd>
                     </div>
+
+                    {stockInfo ? (
+                      <div
+                        data-testid="modal-ficha-stock"
+                        className="rounded-xl bg-white/80 p-3"
+                      >
+                        <dt className="flex items-center gap-1.5 text-[11px] font-semibold tracking-[0.12em] text-ink-muted uppercase">
+                          <Package
+                            className="h-3.5 w-3.5 text-crimson"
+                            aria-hidden="true"
+                          />
+                          Stock
+                        </dt>
+                        <dd className="mt-1 text-sm font-medium text-ink">
+                          {stockInfo.detailLabel}
+                        </dd>
+                      </div>
+                    ) : null}
                   </dl>
 
                   <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-white/80 p-3">
@@ -634,18 +655,48 @@ export function GarmentDetailModal({
                   >
                     Ver taller · {workshop.name} ({workshop.neighborhood})
                   </Link>
-                  <p className="text-xs font-medium tracking-wide text-ink-muted">
+                  <div className="flex flex-wrap items-center justify-center gap-2 text-xs font-medium tracking-wide text-ink-muted">
+                    {stockInfo ? (
+                      <span
+                        data-testid="modal-stock-badge"
+                        data-stock-count={stockInfo.count}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${stockInfo.badgeClassName}`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${stockInfo.dotClassName}`}
+                          aria-hidden="true"
+                        />
+                        {stockInfo.shortLabel}
+                      </span>
+                    ) : null}
+                    <span>
+                      {garment.readyToShip
+                        ? "Entrega inmediata"
+                        : `Confección en ${garment.turnaroundDays} días`}
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-xs font-medium tracking-wide text-ink-muted">
+                  {stockInfo ? (
+                    <span
+                      data-testid="modal-stock-badge"
+                      data-stock-count={stockInfo.count}
+                      className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${stockInfo.badgeClassName}`}
+                    >
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${stockInfo.dotClassName}`}
+                        aria-hidden="true"
+                      />
+                      {stockInfo.shortLabel}
+                    </span>
+                  ) : null}
+                  <span>
                     {garment.readyToShip
                       ? "Entrega inmediata"
                       : `Confección en ${garment.turnaroundDays} días`}
-                  </p>
+                  </span>
                 </div>
-              ) : (
-                <p className="mt-4 text-xs font-medium tracking-wide text-ink-muted">
-                  {garment.readyToShip
-                    ? "Entrega inmediata"
-                    : `Confección en ${garment.turnaroundDays} días`}
-                </p>
               )}
             </div>
           </div>

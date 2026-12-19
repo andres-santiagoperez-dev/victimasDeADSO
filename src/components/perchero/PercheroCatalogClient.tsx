@@ -54,6 +54,7 @@ interface FilterState {
   color: GarmentColor | null;
   taller: string;
   entrega: boolean;
+  stock: boolean;
   q: string;
 }
 
@@ -108,9 +109,10 @@ function parseFiltersFromParams(
     tallerParam && WORKSHOP_MAP.has(tallerParam) ? tallerParam : "all";
 
   const entrega = params.get("entrega") === "true";
+  const stock = params.get("stock") === "true";
   const q = params.get("q") ?? "";
 
-  return { oficio, talla, color, taller, entrega, q };
+  return { oficio, talla, color, taller, entrega, stock, q };
 }
 
 function buildSearchString(filters: FilterState): string {
@@ -120,6 +122,7 @@ function buildSearchString(filters: FilterState): string {
   if (filters.color) params.set("color", filters.color);
   if (filters.taller !== "all") params.set("taller", filters.taller);
   if (filters.entrega) params.set("entrega", "true");
+  if (filters.stock) params.set("stock", "true");
   const trimmedQ = filters.q.trim();
   if (trimmedQ) params.set("q", trimmedQ);
   return params.toString();
@@ -138,6 +141,9 @@ function matchesFilters(
     return false;
   }
   if (filters.entrega && !garment.readyToShip) {
+    return false;
+  }
+  if (filters.stock && garment.stock <= 0) {
     return false;
   }
   if (filters.talla && !garment.sizes.includes(filters.talla)) {
@@ -173,6 +179,7 @@ const EMPTY_FILTERS: FilterState = {
   color: null,
   taller: "all",
   entrega: false,
+  stock: false,
   q: "",
 };
 
@@ -309,6 +316,7 @@ export function PercheroCatalogClient({
     (filters.talla !== null ? 1 : 0) +
     (filters.color !== null ? 1 : 0) +
     (filters.entrega ? 1 : 0) +
+    (filters.stock ? 1 : 0) +
     (sortBy !== "recent" ? 1 : 0);
 
   const hasActiveFilters =
@@ -494,6 +502,18 @@ export function PercheroCatalogClient({
                   <X className="h-3 w-3" aria-hidden="true" />
                 </button>
               ) : null}
+              {filters.stock ? (
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateFilters((prev) => ({ ...prev, stock: false }))
+                  }
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-border-warm bg-linen px-3 py-1 text-xs font-semibold text-ink transition-colors hover:border-crimson"
+                >
+                  <span>Con stock</span>
+                  <X className="h-3 w-3" aria-hidden="true" />
+                </button>
+              ) : null}
               {sortBy !== "recent" ? (
                 <button
                   type="button"
@@ -607,7 +627,7 @@ export function PercheroCatalogClient({
                     </select>
                   </div>
 
-                  <div className="md:col-span-3">
+                  <div className="flex gap-2 md:col-span-3">
                     <button
                       type="button"
                       data-testid="filter-ready"
@@ -618,7 +638,7 @@ export function PercheroCatalogClient({
                         }))
                       }
                       aria-pressed={filters.entrega}
-                      className={`inline-flex w-full cursor-pointer items-center justify-center gap-2 rounded-full border px-4 py-2.5 text-xs font-semibold whitespace-nowrap transition-colors sm:text-sm ${
+                      className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 py-2.5 text-xs font-semibold whitespace-nowrap transition-colors ${
                         filters.entrega
                           ? "border-crimson bg-crimson text-white shadow-xs"
                           : "border-border-warm bg-white text-ink hover:border-gold"
@@ -630,7 +650,31 @@ export function PercheroCatalogClient({
                         }`}
                         aria-hidden="true"
                       />
-                      <span>Entrega inmediata</span>
+                      <span>Inmediata</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-testid="filter-in-stock"
+                      onClick={() =>
+                        updateFilters((prev) => ({
+                          ...prev,
+                          stock: !prev.stock,
+                        }))
+                      }
+                      aria-pressed={filters.stock}
+                      className={`inline-flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-full border px-3 py-2.5 text-xs font-semibold whitespace-nowrap transition-colors ${
+                        filters.stock
+                          ? "border-crimson bg-crimson text-white shadow-xs"
+                          : "border-border-warm bg-white text-ink hover:border-gold"
+                      }`}
+                    >
+                      <span
+                        className={`h-2 w-2 shrink-0 rounded-full ${
+                          filters.stock ? "bg-white" : "bg-gold"
+                        }`}
+                        aria-hidden="true"
+                      />
+                      <span>Con stock</span>
                     </button>
                   </div>
                 </div>

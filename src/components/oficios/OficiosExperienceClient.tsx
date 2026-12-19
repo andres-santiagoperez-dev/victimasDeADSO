@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -12,6 +12,8 @@ import {
 } from "lucide-react";
 import { FourCraftsGrid } from "@/components/crafts/FourCraftsGrid";
 import { CRAFT_MAP, SEED_WORKSHOPS, WORKSHOP_MAP } from "@/data/catalog";
+import { getGarmentStockInfo } from "@/lib/stock";
+import { useHydratedReducedMotion } from "@/lib/useHydratedReducedMotion";
 import { buildGarmentInquiryUrl } from "@/lib/whatsapp";
 import type { CraftId, Garment } from "@/types/domain";
 
@@ -24,11 +26,48 @@ export function OficiosExperienceClient({
   garments,
   initialCraft = "bordado",
 }: OficiosExperienceClientProps) {
+  const prefersReducedMotion = useHydratedReducedMotion();
   const [selectedCraft, setSelectedCraft] = useState<CraftId>(initialCraft);
+  const [highlightPulse, setHighlightPulse] = useState(false);
+  const spotlightCardRef = useRef<HTMLDivElement | null>(null);
+  const pulseTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     setSelectedCraft(initialCraft);
   }, [initialCraft]);
+
+  useEffect(() => {
+    return () => {
+      if (pulseTimerRef.current !== null) {
+        window.clearTimeout(pulseTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleSelectCraft = useCallback(
+    (craft: CraftId) => {
+      setSelectedCraft(craft);
+
+      if (pulseTimerRef.current !== null) {
+        window.clearTimeout(pulseTimerRef.current);
+      }
+      setHighlightPulse(true);
+      pulseTimerRef.current = window.setTimeout(() => {
+        setHighlightPulse(false);
+      }, 900);
+
+      window.requestAnimationFrame(() => {
+        const card = spotlightCardRef.current;
+        if (!card) return;
+        card.scrollIntoView({
+          behavior: prefersReducedMotion ? "auto" : "smooth",
+          block: "start",
+        });
+        card.focus({ preventScroll: true });
+      });
+    },
+    [prefersReducedMotion],
+  );
 
   const craftCounts = useMemo(() => {
     const counts: Record<CraftId, number> = {
@@ -67,7 +106,7 @@ export function OficiosExperienceClient({
         <FourCraftsGrid
           activeCraft={selectedCraft}
           counts={craftCounts}
-          onSelectCraft={setSelectedCraft}
+          onSelectCraft={handleSelectCraft}
         />
       </div>
 
@@ -75,7 +114,18 @@ export function OficiosExperienceClient({
         aria-labelledby="oficio-spotlight-heading"
         className="mt-12 px-5 sm:mt-16 sm:px-8 lg:px-12"
       >
-        <div className="mx-auto max-w-7xl rounded-3xl border border-border-warm bg-linen p-6 sm:p-10">
+        <div
+          id="oficio-spotlight-card"
+          ref={spotlightCardRef}
+          tabIndex={-1}
+          data-testid="oficio-spotlight-card"
+          data-active-craft={activeCraftInfo.id}
+          className={`mx-auto max-w-7xl scroll-mt-28 rounded-3xl border bg-linen p-6 transition-all duration-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-crimson focus-visible:ring-offset-4 sm:scroll-mt-32 sm:p-10 ${
+            highlightPulse
+              ? "border-crimson/60 shadow-[0_18px_40px_-20px_rgba(124,34,48,0.35)] ring-2 ring-crimson/20"
+              : "border-border-warm"
+          }`}
+        >
           {/* Spotlight Header */}
           <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
@@ -212,6 +262,7 @@ export function OficiosExperienceClient({
                 <div className="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
                   {sampleGarments.map((garment) => {
                     const workshop = WORKSHOP_MAP.get(garment.workshopSlug);
+                    const stockInfo = getGarmentStockInfo(garment);
                     const whatsappUrl = workshop
                       ? buildGarmentInquiryUrl(garment, workshop)
                       : null;
@@ -222,6 +273,17 @@ export function OficiosExperienceClient({
                         className="flex flex-col overflow-hidden rounded-2xl border border-border-warm bg-gallery"
                       >
                         <div className="relative aspect-[4/5] w-full overflow-hidden bg-gallery p-3">
+                          <span
+                            data-testid={`oficio-garment-stock-${garment.id}`}
+                            data-stock-count={stockInfo.count}
+                            className={`absolute top-2.5 left-2.5 z-10 inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold shadow-2xs ${stockInfo.badgeClassName}`}
+                          >
+                            <span
+                              className={`h-1.5 w-1.5 rounded-full ${stockInfo.dotClassName}`}
+                              aria-hidden="true"
+                            />
+                            {stockInfo.shortLabel}
+                          </span>
                           <Image
                             src={garment.image}
                             alt={garment.title}

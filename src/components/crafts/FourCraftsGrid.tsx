@@ -101,6 +101,7 @@ export function FourCraftsGrid({
                 key={craft.id}
                 type="button"
                 aria-pressed={isActive}
+                data-testid={`craft-card-${craft.id}`}
                 onClick={() => onSelectCraft(craft.id)}
                 className="group relative flex cursor-pointer flex-col items-center text-center focus-visible:outline-none"
               >

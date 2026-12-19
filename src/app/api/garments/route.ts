@@ -25,6 +25,7 @@ export async function GET(request: NextRequest) {
   const sizeFilter = searchParams.get("size")?.trim() || null;
   const colorFilter = searchParams.get("color")?.trim().toLowerCase() || null;
   const readyFilter = searchParams.get("ready")?.trim() || null;
+  const inStockFilter = searchParams.get("inStock")?.trim() || null;
 
   const allGarments = await getAllGarments();
   const garments = allGarments.filter((garment) => {
@@ -41,6 +42,9 @@ export async function GET(request: NextRequest) {
       return false;
     }
     if (readyFilter === "true" && !garment.readyToShip) {
+      return false;
+    }
+    if (inStockFilter === "true" && garment.stock <= 0) {
       return false;
     }
     return true;
@@ -135,6 +139,12 @@ export async function POST(request: NextRequest) {
 
   const readyToShip =
     typeof body.readyToShip === "boolean" ? body.readyToShip : true;
+  const parsedStock =
+    typeof body.stock === "number" &&
+    Number.isFinite(body.stock) &&
+    body.stock >= 0
+      ? Math.round(body.stock)
+      : undefined;
   const turnaroundDays =
     typeof body.turnaroundDays === "number" &&
     Number.isFinite(body.turnaroundDays) &&
@@ -178,6 +188,7 @@ export async function POST(request: NextRequest) {
       ? body.technique.trim()
       : "Confección tradicional",
     turnaroundDays,
+    stock: parsedStock,
     readyToShip,
     description: (body.description as string).trim(),
     imageUrl: (body.imageUrl as string).trim(),

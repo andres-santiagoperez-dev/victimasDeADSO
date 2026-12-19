@@ -29,6 +29,7 @@ import {
   getFadeCrossfadeVariants,
   resolveTransition,
 } from "@/lib/motion";
+import { getGarmentStockInfo } from "@/lib/stock";
 import { useHydratedReducedMotion } from "@/lib/useHydratedReducedMotion";
 import { buildGarmentInquiryUrl } from "@/lib/whatsapp";
 import type { CraftId, Garment } from "@/types/domain";
@@ -135,6 +136,9 @@ export function LivingRack({
   const isHighlightedFavorite = highlightedGarment
     ? favorites.has(highlightedGarment.id)
     : false;
+  const highlightedStock = highlightedGarment
+    ? getGarmentStockInfo(highlightedGarment)
+    : null;
 
   const garmentCountLabel =
     garments.length === 1 ? "1 PRENDA" : `${garments.length} PRENDAS`;
@@ -485,6 +489,22 @@ export function LivingRack({
                     Barrio {highlightedWorkshop.neighborhood},{" "}
                     {highlightedWorkshop.city}
                   </span>
+                  {highlightedStock ? (
+                    <>
+                      <span>·</span>
+                      <span
+                        data-testid="rack-spotlight-stock"
+                        data-stock-count={highlightedStock.count}
+                        className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${highlightedStock.badgeClassName}`}
+                      >
+                        <span
+                          className={`h-1.5 w-1.5 rounded-full ${highlightedStock.dotClassName}`}
+                          aria-hidden="true"
+                        />
+                        {highlightedStock.shortLabel}
+                      </span>
+                    </>
+                  ) : null}
                 </p>
 
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
